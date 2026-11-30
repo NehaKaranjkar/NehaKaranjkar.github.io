@@ -25,6 +25,7 @@
   --bad:#e87a5d;
   --vol:#4cc3b0;         /* volume control, set apart from the brass accent */
   --vol-bg:rgba(76,195,176,.12);
+  --rec:#e5534b;
   --font-ui: "Inter", "Noto Sans", "Segoe UI", system-ui, sans-serif;
   --font-num: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
   color-scheme: dark;
@@ -32,7 +33,7 @@
 :root[data-theme="light"]{
   --ground:#e9e3d8; --rail:#f6f1e8; --wood:#e2cfad; --line:#cbbca6; --ink:#271e16; --mute:#6c5e4f;
   --brass:#a86f12; --brass-ink:#fffaf0; --btn:#efe7da; --btn-hover:#a08c72; --track:#d9cdbb;
-  --scrim:rgba(233,227,216,.86); --good:#2f8a3a; --bad:#b4472c; --vol:#0f7f70; --vol-bg:rgba(15,127,112,.1);
+  --scrim:rgba(233,227,216,.86); --good:#2f8a3a; --bad:#b4472c; --vol:#0f7f70; --vol-bg:rgba(15,127,112,.1); --rec:#c0392b;
   color-scheme: light;
 }
 *{box-sizing:border-box}
@@ -42,7 +43,19 @@ html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:13
 #bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 14px;background:var(--rail);border-bottom:1px solid var(--line);
   max-height:62vh;overflow-y:auto;flex:none}
 /* Collapsed settings: one slim row with the toggle, a summary and the status. */
-#bar.collapsed .grp{display:none}
+#bar.collapsed .grp:not(.keep){display:none}
+/* Record and play buttons have fixed widths, so the running time on them cannot re-wrap the bar. */
+.tbtn{width:78px;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums;padding-left:4px;padding-right:4px}
+#recBtn{color:var(--rec);border-color:var(--rec)}
+#recBtn.on{background:var(--rec);color:#fff;font-weight:600}
+#playBtn.on{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
+#takeTitle{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:4px;padding:4px 6px;width:150px;
+  user-select:text;-webkit-user-select:text}
+#takeInfo{min-width:0;white-space:nowrap}
+#fs.hide{display:none}
+/* With the settings hidden on a phone held sideways, the top row stays on one line. */
+@media (max-width: 900px){ #bar.collapsed #pmeter{display:none} #bar #vol{width:120px} #bar #astat{width:100px;font-size:10px} }
+#takeNote{margin-top:10px;color:var(--brass);font-weight:600}
 #barSummary{display:none;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:12px}
 #bar.collapsed #barSummary{display:block}
 #barToggle{font-weight:600;border-color:var(--brass);color:var(--brass)}
@@ -106,6 +119,8 @@ html.touch .fab{display:block}
   #status{gap:8px;padding-left:4px} #pmeter{width:78px} #pbar{width:60px} #astat{width:92px;font-size:10px}
   .notes button{min-width:27px;padding:7px 2px}
   .card{padding:16px 18px;font-size:13px}
+  .volgrp{padding:4px 8px;gap:6px} .volgrp .lbl{display:none} #vol{width:96px}
+  .tbtn{width:66px} #takeTitle{width:120px}
 }
 </style>
 </head>
@@ -113,6 +128,9 @@ html.touch .fab{display:block}
 <div id="app">
   <div id="bar">
     <button id="barToggle" aria-expanded="true" aria-controls="bar" title="Show or hide the settings">Settings</button>
+    <button id="fs" title="Fullscreen (F)">Fullscreen</button>
+    <div class="grp volgrp keep"><span class="lbl">Volume</span><input type="range" id="vol" min="0" max="1" step="0.01" aria-label="Base volume"><span class="val" id="volVal"></span></div>
+    <div class="grp keep"><button id="recBtn" class="tbtn" title="Record (R)">● Rec</button><button id="playBtn" class="tbtn" title="Play the recording (P)" disabled>▶ Play</button></div>
     <span id="barSummary"></span>
     <div class="grp"><span class="lbl">Sa</span><div class="seg notes" id="saNotes" title="Base pitch (Sa)"></div></div>
     <div class="grp"><span class="lbl">Octave</span><button id="octDn" aria-label="Octave down">−</button><span class="val" id="octVal">3</span><button id="octUp" aria-label="Octave up">+</button><span class="val" id="saHz"></span></div>
@@ -126,9 +144,14 @@ html.touch .fab{display:block}
     <div class="grp"><span class="lbl">Tanpura</span><button id="tanOn">Off</button><div class="seg" id="tanFirst"></div>
       <span class="sub">level</span><input type="range" id="tanVol" min="0" max="1" step="0.01" aria-label="Tanpura volume" title="Tanpura volume">
       <span class="sub">speed</span><button id="tanSlow" aria-label="Tanpura slower">−</button><span class="val" id="tanSpeedVal"></span><button id="tanFast" aria-label="Tanpura faster">+</button></div>
-    <div class="grp volgrp"><span class="lbl">Volume</span><input type="range" id="vol" min="0" max="1" step="0.01" aria-label="Base volume"><span class="val" id="volVal"></span></div>
     <div class="grp"><span class="lbl">Trails</span><div class="seg" id="fade"></div><button id="clear" title="Clear trails (X)">Clear</button></div>
-    <div class="grp"><div class="seg" id="theme" title="Colour theme"></div><button id="fs" title="Fullscreen (F)">Fullscreen</button><button id="helpBtn" title="Help">?</button></div>
+    <div class="grp"><span class="lbl">Recording</span><input type="text" id="takeTitle" placeholder="Title" aria-label="Title of the recording" maxlength="80" spellcheck="false">
+      <button id="saveBtn" title="Save the recording as a file to share">Save</button><button id="openBtn" title="Open a recording file">Open</button>
+      <button id="videoBtn" title="Play the recording and save it as a video with sound">Video</button>
+      <span class="sub">speed</span><div class="seg" id="recSpeed" title="Replay speed. The pitch stays the same."></div>
+      <button id="loopBtn" title="Replay over and over">Loop</button><button id="keepSaBtn" title="Replay in your own Sa instead of the recording's">My Sa</button>
+      <span class="val" id="takeInfo"></span><input type="file" id="fileIn" accept=".json,application/json" hidden></div>
+    <div class="grp"><div class="seg" id="theme" title="Colour theme"></div><button id="helpBtn" title="Help">?</button></div>
     <div id="status">
       <div id="pmeter"><span id="ptype">pressure</span><div id="pbar"><i></i></div></div>
       <div id="astat" title="Audio engine status">audio off</div>
@@ -149,9 +172,11 @@ html.touch .fab{display:block}
           <li>The light band across the middle is the baseline. On the band you hear the fret note. Moving up from it raises the pitch, like pulling a string (meend). Moving down lowers it by the same scale, so the height of a curve always reads as pitch. Short coloured ticks on each fret mark where each swara lies, above or below that fret's note.</li>
           <li>The pull can go as far as the board's edge. Faint lines mark each semitone. <b>Depth</b> sets how far the pen travels for the first semitone of meend. With <b>Geometric</b> spacing each further semitone takes a little less travel, like the frets. With <b>Equal</b> every semitone takes the same travel. Either way the vertical scale is the same on every fret.</li>
           <li><kbd>Space</kbd> or a pen side button makes an echo. The note you are holding stays sounding where it is and fades out over the <b>Echo trail</b> time. Nothing new starts until you lift the pen and touch down again, so you can move to the next note and start it gracefully over the trailing one. It sounds like two people, one following the other. A shrinking ring marks each echo. Set the trail slider fully right for <b>hold</b>. Then the left note sustains until you press Space again with no note playing. You can change the Tone while an echo sounds. The echo keeps its own instrument. <kbd>X</kbd> or the eraser end clears the trails and stops any echoes still sounding. <kbd>T</kbd> toggles the tanpura. <kbd>F</kbd> goes fullscreen. <kbd>1</kbd> to <kbd>5</kbd> pick the tone (Cello, Violin, Voice male, Voice female, Flute), even while you play.</li>
+          <li><b>● Rec</b> (<kbd>R</kbd>) records what you play, with the settings you played it with. <b>▶ Play</b> (<kbd>P</kbd>) replays the sound and the curves. <b>Save</b> writes the recording to a small file you can send to a student, and <b>Open</b> (or dropping the file on the board) loads one. A student can slow the replay down, loop it, or play it in their own Sa with <b>My Sa</b>. <b>Video</b> replays it and saves a video with sound.</li>
         </ul>
+        <div id="takeNote" hidden></div>
         <div style="color:var(--mute)">Shruti tuning places each swara where Hindustani practice puts it for the chosen thaat, for example a lower komal re in Bhairav and Todi. Equal tuning uses Western equal temperament for comparison.</div>
-        <button class="go on" id="startBtn">Start</button>
+        <button class="go on" id="startBtn">Start</button> <button class="go" id="startPlayBtn" hidden>▶ Play the recording</button>
       </div>
     </div>
   </div>
@@ -333,7 +358,10 @@ class Voice {
   }
   setPreset(mode, P) {
     const sr = this.sr; this.mode = mode; this.P = P || {};
-    this.body = (this.P.body || []).map(([t, f, q, db]) => { const b = new Biquad(); b.set(t, f, q, db, sr); return b; });
+    // Reuse the filters so a sounding note keeps its state (new filters would start from zero and click).
+    const body = this.P.body || [];
+    if (this.body.length !== body.length) this.body = body.map(() => new Biquad());
+    body.forEach(([t, f, q, db], i) => this.body[i].set(t, f, q, db, sr));
     if (this.P.pole !== undefined) this.bow.pole = this.P.pole + (this.person ? 0.02 : 0);
     if (this.P.beta !== undefined) this.bow.beta = this.P.beta * (this.person ? 1.08 : 1);
     this.bow.setF(Math.exp(this.logF));
@@ -621,7 +649,7 @@ const TWO_PI = Math.PI * 2;
 
 // First-visit settings. Later visits restore what the visitor last used.
 const DEFAULTS = { saPc:0, saOct:3, thaat:'Bilawal', tone:'voice', snap:false, geo:true, tuning:'shruti', theme:'dark', pullPx:24, trail:3,
-  tanOn:false, tanFirst:'Pa', tanVol:0.5, tanSpeed:1, vol:0.7, fade:true };
+  tanOn:false, tanFirst:'Pa', tanVol:0.5, tanSpeed:1, vol:0.7, fade:true, recSpeed:1, recLoop:false, keepSa:false };
 let S = Object.assign({}, DEFAULTS);
 try { Object.assign(S, JSON.parse(localStorage.getItem('meendpad2') || '{}')); } catch (e) {}
 if (!THAATS[S.thaat]) S.thaat = 'Bilawal';
@@ -675,7 +703,7 @@ function buildFrets() {
 }
 
 // ---------- audio ----------
-let actx = null, melody = null, tanpura = null, melGain, tanGain, audioReady = false, engine = '';
+let actx = null, melody = null, tanpura = null, melGain, tanGain, outNode = null, audioReady = false, engine = '';
 function send(m) { if (melody) melody.port.postMessage(m); }
 const elAs = document.getElementById('astat');
 function setStatus(text, cls) { elAs.textContent = text; elAs.className = cls || ''; }
@@ -740,6 +768,7 @@ async function initAudio() {
   tanpura.connect(tanGain).connect(master);
   melGain.connect(revSend); tanGain.connect(revSend); revSend.connect(rev).connect(master);
   master.connect(comp).connect(actx.destination);
+  outNode = comp;
   audioReady = true;
   actx.onstatechange = showAudioState;
   showAudioState();
@@ -756,12 +785,13 @@ function applyGains() {
   melGain.gain.setTargetAtTime(S.vol * 1.25, t, 0.03);
   tanGain.gain.setTargetAtTime(S.tanVol * 0.9, t, 0.05);
 }
+let sentTone = '';
 function applyAudio() {
   if (!audioReady) return;
   applyGains();
   const T = TONES[S.tone], preset = Object.assign({}, T.preset);
   if (T.mode === 2) preset.formants = AA_FORMANTS[T.formants];
-  send({ type: 'mode', mode: T.mode, preset });
+  if (sentTone !== S.tone) { sentTone = S.tone; send({ type: 'mode', mode: T.mode, preset }); }   // only on a real change
   send({ type: 'trail', trail: trailHold() ? 0 : S.trail });
   const first = { Pa: 0.75, Ma: 2 / 3, Ni: 15 / 16 }[S.tanFirst];
   tanpura.port.postMessage({ sa: saHz(), first, on: S.tanOn, speed: 1 / S.tanSpeed });
@@ -908,9 +938,10 @@ let echoes = [];
 const trailHold = () => S.trail >= 12.5;
 function echo() {
   if (!stroke || !live) {   // pen lifted, so Space releases the held and fading echoes
-    if (echoes.length) { send({ type: 'release' }); const now = performance.now(); for (const m of echoes) if (!m.rel) m.rel = now; }
+    if (echoes.length) { recPush('r'); send({ type: 'release' }); const now = performance.now(); for (const m of echoes) if (!m.rel) m.rel = now; }
     return;
   }
+  recPush('e');
   send({ type: 'echo' });
   echoes.push({ x: live.x, y: live.y, c: live.c, t: performance.now(), T: trailHold() ? Infinity : S.trail * 1000 });
   stroke.done = true; stroke = null; live = null; livePressure = 0;
@@ -930,14 +961,26 @@ function nearestFret(x, st) {
   if (st && st.fret && st.fret !== best && frets.includes(st.fret) && Math.abs(x - xOf(st.fret.c)) < bd + 6) best = st.fret;
   return best;
 }
-function evalPitch(x, y, st) {
+// Board coordinates of a pen position, which do not depend on the screen size. xc is the place along the string in cents
+// from madhya Sa, b is the meend in cents (up from the band is positive, down is negative), and w is the place inside the
+// band from -1 (top edge) to 1 (bottom edge). Recordings store these, so they replay the same on any screen.
+function boardOf(x, y) {
+  const dy = y - bandY;
+  // Above the band raises the pitch, below it lowers the pitch, by the same scale, so height on the board reads as pitch.
+  const b = (dy < 0 ? 1 : -1) * clamp(semiOfD(Math.max(0, Math.abs(dy) - BAND_HALF)), 0, meendMax()) * 100;
+  return { xc: cOf(x), b: b || 0, w: clamp(dy / BAND_HALF, -1, 1) };
+}
+function screenOf(xc, b, w) {
+  const y = b > 0 ? bandY - BAND_HALF - dOfSemi(b / 100) : b < 0 ? bandY + BAND_HALF + dOfSemi(-b / 100) : bandY + w * BAND_HALF;
+  return { x: xOf(xc), y: clamp(y, 2, H - 2) };
+}
+function pitchAt(xc, b, w, x, y, st) {
   let base, fret = null;
   if (S.snap) { fret = nearestFret(x, st); base = fret.c; }
-  else base = Math.max(clamp(cOf(x), C_MIN, C_MAX), frets[0].c);
-  // Above the band raises the pitch, below it lowers the pitch, by the same scale, so height on the board reads as pitch.
-  const bend = (y < bandY ? 1 : -1) * clamp(semiOfD(Math.max(0, Math.abs(y - bandY) - BAND_HALF)), 0, meendMax()) * 100;
-  return { c: base + bend, base, bend, fret, x, y };
+  else base = Math.max(clamp(xc, C_MIN, C_MAX), frets[0].c);
+  return { c: base + b, base, bend: b, fret, x, y, xc, w };
 }
+function evalPitch(x, y, st) { const q = boardOf(x, y); return pitchAt(q.xc, q.b, q.w, x, y, st); }
 const glideT = () => S.snap ? 0.012 : 0.005;
 const local = e => ({ x: e.clientX - rect.left, y: e.clientY - rect.top });
 
@@ -947,37 +990,57 @@ cv.addEventListener('pointerdown', e => {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32))) { clearTrails(); return; }
   if (e.button !== 0) return;
+  if (replay) return;   // the board plays the recording until Stop
   if (stroke && e.pointerId !== stroke.id) return;   // a second finger on the board is ignored
   initAudio();
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-  const { x, y } = local(e), p = pressureOf(e);
-  stroke = { id: e.pointerId, x0: x, y0: y, pts: [], fret: null, buttons: e.buttons };
-  const info = evalPitch(x, y, stroke); stroke.fret = info.fret;
-  stroke.pts.push({ x, y, p, c: info.c, t: performance.now() });
-  strokes.push(stroke);
-  live = info; livePressure = p; livePtype = e.pointerType;
-  send({ type: 'down', f: freqOf(info.c), gain: gainOf(e, p), glide: glideT(), vel: 0.9 });
+  const { x, y } = local(e), p = pressureOf(e), pen = e.pointerType === 'pen';
+  const info = strokeDown(x, y, evalPitch(x, y, null), p, pen, e.pointerId);
+  stroke.buttons = e.buttons; livePtype = e.pointerType;
+  recPoint('d', e.timeStamp, info, p, pen);
 });
 cv.addEventListener('pointermove', e => {
   const { x, y } = local(e);
-  hover = { x, y, type: e.pointerType }; livePtype = e.pointerType;
+  hover = { x, y, type: e.pointerType };
+  if (replay) return;
+  livePtype = e.pointerType;
   if (!stroke || e.pointerId !== stroke.id) { livePressure = 0; return; }
   const added = e.buttons & ~stroke.buttons;
   if (added & 6) echo();
+  if (!stroke) return;
   stroke.buttons = e.buttons;
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   let info = null, p = 0;
   for (const ce of (evs.length ? evs : [e])) {
     const q = local(ce); p = pressureOf(ce);
-    info = evalPitch(q.x, q.y, stroke); stroke.fret = info.fret;
-    stroke.pts.push({ x: q.x, y: q.y, p, c: info.c, t: performance.now() });
+    info = strokePoint(evalPitch(q.x, q.y, stroke), p);
+    recPoint('m', ce.timeStamp, info, p);
   }
-  live = info; livePressure = p;
   send({ type: 'ctl', f: freqOf(info.c), gain: gainOf(e, p), glide: glideT() });
 });
+// Stroke steps shared by the pen and by the replay of a recording.
+function strokeDown(x, y, info, p, pen, id) {
+  stroke = { id, x0: x, y0: y, pts: [], fret: info.fret, buttons: 0, pen };
+  stroke.pts.push({ x, y, p, c: info.c, t: performance.now() });
+  strokes.push(stroke);
+  live = info; livePressure = p;
+  send({ type: 'down', f: freqOf(info.c), gain: pen ? pressureGain(p) : 0.86, glide: glideT(), vel: 0.9 });
+  return info;
+}
+function strokePoint(info, p) {
+  stroke.fret = info.fret;
+  stroke.pts.push({ x: info.x, y: info.y, p, c: info.c, t: performance.now() });
+  live = info; livePressure = p;
+  return info;
+}
+function strokeUp() {
+  if (!stroke) return;
+  send({ type: 'up' }); stroke.done = true; stroke = null; live = null; livePressure = 0;
+}
 function endStroke(e) {
   if (!stroke || e.pointerId !== stroke.id) return;
-  send({ type: 'up' }); stroke.done = true; stroke = null; live = null; livePressure = 0;
+  recPush('u', e.timeStamp);
+  strokeUp();
   if (actx && actx.state !== 'running') actx.resume();
 }
 cv.addEventListener('pointerup', endStroke);
@@ -988,6 +1051,7 @@ cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
 // X, the Clear button and the eraser clear the trails and quickly stop any echoes still sounding.
 // The voice under the pen keeps playing.
 function clearTrails() {
+  recPush('x');
   strokes = stroke ? [stroke] : []; if (stroke) stroke.pts = stroke.pts.slice(-1);
   if (echoes.length) { send({ type: 'release', time: 0.15 }); echoes = []; }
 }
@@ -1044,7 +1108,9 @@ function frame() {
     g.beginPath(); g.arc(hover.x, hover.y, 7, 0, TWO_PI); g.stroke();
     g.fillStyle = ink(0.9); g.beginPath(); g.arc(hover.x, hover.y, 1.6, 0, TWO_PI); g.fill();
   }
+  if (replay || rec) drawRecOverlay(now);
   updateReadout();
+  updateRecButtons();
   requestAnimationFrame(frame);
 }
 // Static meend grid. Short ticks centred on each fret mark the heights of the swaras reachable from that fret,
@@ -1073,6 +1139,272 @@ function updateReadout() {
   if (elPt.textContent !== t) elPt.textContent = t;
 }
 
+// ---------- recording and replay ----------
+// A recording ("take") keeps the settings it was played with and a list of timed events in board coordinates:
+//   [t, "d", pen, xc, b, w, p]   pen down. pen is 1 for a pressure pen, 0 for mouse or touch (fixed level)
+//   [t, "m", xc, b, w, p]        pen moves
+//   [t, "u"]                     pen up
+//   [t, "e"] echo    [t, "r"] release echoes    [t, "x"] clear trails
+//   [t, "s", {setting: value}]   a setting changed while playing, such as the tone or the tanpura
+// t is in ms from the start, xc and b in cents (see boardOf), w from -1 to 1 and p (pressure) from 0 to 1.
+// The pitch is relative to Sa, so a recording can also be replayed in another Sa.
+const REC_KEYS = ['saPc', 'saOct', 'thaat', 'tone', 'snap', 'geo', 'tuning', 'pullPx', 'trail', 'tanOn', 'tanFirst', 'tanVol', 'tanSpeed', 'vol'];
+const recSettingsNow = () => { const o = {}; for (const k of REC_KEYS) o[k] = S[k]; return o; };
+let rec = null, take = null, replay = null, exporting = null;
+const rnd = (v, k) => Math.round(v * k) / k;
+const fmtT = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function recT(ts) {
+  const t = Math.max(rec.lastT, Math.round((ts === undefined ? performance.now() : ts) - rec.t0));
+  rec.lastT = t; return t;
+}
+function recPush(kind, ts) { if (rec) rec.events.push([recT(ts), kind]); }
+function recPoint(kind, ts, info, p, pen) {
+  if (!rec) return;
+  const t = recT(ts), E = rec.events, last = E[E.length - 1];
+  const q = [rnd(info.xc, 10), rnd(info.bend, 10), rnd(info.w, 100), rnd(p, 1000)];
+  if (kind === 'd') E.push([t, 'd', pen ? 1 : 0, ...q]);
+  else if (!(last && last[1] === 'm' && t - last[0] < 8)) E.push([t, 'm', ...q]);   // about 120 points a second is plenty
+}
+function recSettings() {
+  if (!rec) return;
+  const now = recSettingsNow(), ch = {};
+  let any = false;
+  for (const k of REC_KEYS) if (now[k] !== rec.last[k]) { ch[k] = now[k]; any = true; }
+  if (any) { rec.events.push([recT(), 's', ch]); rec.last = now; }
+}
+function startRec() {
+  if (replay) stopReplay();
+  initAudio();
+  if (take && titleEl.value.trim() === (take.title || '')) titleEl.value = '';   // a new take gets its own title
+  rec = { t0: performance.now(), lastT: 0, events: [], settings: recSettingsNow() };
+  rec.last = rec.settings;
+  if (stroke && live) recPoint('d', undefined, live, livePressure, stroke.pen);   // already playing, so start from here
+  updateRecButtons(true);
+}
+function stopRec() {
+  if (!rec) return;
+  if (stroke) recPush('u');
+  const duration = recT() + 300, r = rec;
+  rec = null;
+  if (!r.events.some(e => e[1] === 'd')) { updateRecButtons(true); return; }   // nothing was played
+  setTake({ format: 'meendpad-recording', version: 1, title: titleEl.value.trim() || `${S.thaat} ${new Date().toLocaleDateString()}`,
+            created: new Date().toISOString(), duration, settings: r.settings, events: r.events });
+}
+
+const titleEl = document.getElementById('takeTitle'), takeInfo = document.getElementById('takeInfo');
+// Keep the last take in the browser. Writing a long take takes some milliseconds, so wait until the page is idle.
+let storeQueued = false;
+function storeTake() {
+  if (storeQueued) return; storeQueued = true;
+  const run = () => { storeQueued = false; try { localStorage.setItem('meendpad-take', JSON.stringify(take)); } catch (e) {} };   // too large for storage is fine
+  window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 500);
+}
+function setTake(t) {
+  if (!t || t.format !== 'meendpad-recording' || !Array.isArray(t.events) || typeof t.settings !== 'object')
+    throw new Error('This is not a Meend Pad recording.');
+  const last = t.events.length ? t.events[t.events.length - 1][0] : 0;
+  t.duration = Math.max(+t.duration || 0, last);
+  take = t; titleEl.value = t.title || '';
+  storeTake();
+  updateRecButtons(true);
+}
+titleEl.addEventListener('input', () => {
+  if (!take) return;
+  take.title = titleEl.value.trim();
+  storeTake();
+});
+
+function applySettings(set) {
+  for (const k of REC_KEYS) {
+    if (!(k in set)) continue;
+    if (S.keepSa && (k === 'saPc' || k === 'saOct')) continue;
+    S[k] = set[k];
+  }
+  if (!THAATS[S.thaat]) S.thaat = 'Bilawal';
+  if (!TONES[S.tone]) S.tone = 'voice';
+  for (const id of ['pullPx', 'tanVol', 'trail']) document.getElementById(id).value = S[id];
+  setVol(S.vol); save(); refresh();
+}
+function playTake(onEnd) {
+  if (!take || !take.events.length) return;
+  if (rec) stopRec();
+  if (replay) stopReplay();
+  if (stroke) strokeUp();
+  initAudio();
+  applySettings(take.settings);
+  clearTrails();
+  replay = { i: 0, t0: performance.now(), speed: S.recSpeed, pen: false, pend: null, onEnd };
+  replay.timer = setInterval(replayTick, 8);
+  updateRecButtons(true);
+}
+function replayFlush() {
+  const R = replay;
+  if (R.pend && stroke) send({ type: 'ctl', f: freqOf(R.pend.c), gain: R.pen ? pressureGain(R.pendP) : 0.86, glide: glideT() });
+  R.pend = null;
+}
+function replayTick() {
+  const R = replay; if (!R) return;
+  const el = (performance.now() - R.t0) * R.speed, E = take.events;
+  while (R.i < E.length && E[R.i][0] <= el) {
+    const ev = E[R.i++];
+    switch (ev[1]) {
+      case 'd': {
+        replayFlush(); if (stroke) strokeUp();
+        R.pen = !!ev[2];
+        const { x, y } = screenOf(ev[3], ev[4], ev[5]);
+        strokeDown(x, y, pitchAt(ev[3], ev[4], ev[5], x, y, null), ev[6], R.pen, 'replay');
+        livePtype = R.pen ? 'pen' : 'mouse';
+        break;
+      }
+      case 'm': {
+        if (!stroke) break;
+        const { x, y } = screenOf(ev[2], ev[3], ev[4]);
+        R.pend = strokePoint(pitchAt(ev[2], ev[3], ev[4], x, y, stroke), ev[5]); R.pendP = ev[5];
+        break;
+      }
+      case 'u': replayFlush(); strokeUp(); break;
+      case 'e': replayFlush(); echo(); break;
+      case 'r': replayFlush(); if (!stroke) echo(); break;
+      case 'x': clearTrails(); break;
+      case 's': replayFlush(); if (ev[2] && typeof ev[2] === 'object') applySettings(ev[2]); break;
+    }
+  }
+  replayFlush();
+  if (R.i >= E.length && el >= take.duration) finishReplay();
+}
+function finishReplay() {
+  const R = replay;
+  if (stroke) strokeUp();
+  if (S.recLoop && !R.onEnd) {   // a short breath, then again from the top
+    R.i = 0; R.t0 = performance.now() + 1200 / R.speed;
+    applySettings(take.settings);
+    return;
+  }
+  clearInterval(R.timer); replay = null;
+  updateRecButtons(true);
+  if (R.onEnd) R.onEnd(false);
+}
+function stopReplay() {
+  const R = replay; if (!R) return;
+  clearInterval(R.timer); replay = null;
+  if (stroke) strokeUp();
+  if (echoes.length) { send({ type: 'release', time: 0.4 }); const now = performance.now(); for (const m of echoes) if (!m.rel) m.rel = now; }
+  updateRecButtons(true);
+  if (R.onEnd) R.onEnd(true);
+}
+
+// Recording and replay status, drawn on the board so it also appears in an exported video.
+const ovStyle = { rec: '#e5534b', font: '600 13px monospace' };
+function readOvStyle() {
+  const cs = getComputedStyle(document.documentElement);
+  ovStyle.rec = cs.getPropertyValue('--rec').trim() || ovStyle.rec;
+  ovStyle.font = `600 13px ${cs.getPropertyValue('--font-num')}`;
+}
+function drawRecOverlay(now) {
+  let text, frac = null, col;
+  if (rec) { text = '● REC ' + fmtT(now - rec.t0); col = ovStyle.rec; }
+  else {
+    const el = clamp((now - replay.t0) * replay.speed, 0, take.duration);
+    frac = el / take.duration; col = PAL.accent;
+    text = (take.title ? take.title + '   ' : '') + fmtT(el) + ' / ' + fmtT(take.duration) + (replay.speed !== 1 ? `   ${replay.speed}×` : '');
+    if (exporting) text = '● ' + text;
+  }
+  g.font = ovStyle.font; g.textAlign = 'right'; g.textBaseline = 'top'; g.fillStyle = col;
+  g.fillText(text, box.x + box.w - 10, box.y + 8);
+  if (frac !== null) {
+    g.fillStyle = ink(0.12); g.fillRect(box.x + 6, box.y + box.h - 5, box.w - 12, 2);
+    g.fillStyle = col; g.fillRect(box.x + 6, box.y + box.h - 5, (box.w - 12) * frac, 2);
+  }
+  // the replayed pen tip
+  if (replay && live) {
+    g.lineWidth = 1.5; g.strokeStyle = ink(0.8);
+    g.beginPath(); g.arc(live.x, live.y, 8, 0, TWO_PI); g.stroke();
+  }
+}
+const recBtn = document.getElementById('recBtn'), playBtn = document.getElementById('playBtn');
+let recBtnState = '';
+function updateRecButtons(force) {
+  const now = performance.now();
+  const rt = rec ? '■ ' + fmtT(now - rec.t0) : '● Rec';
+  const pt = replay ? '■ ' + fmtT(clamp((now - replay.t0) * replay.speed, 0, take.duration)) : '▶ Play';
+  const key = rt + pt;
+  if (key === recBtnState && !force) return;
+  recBtnState = key;
+  recBtn.textContent = rt; recBtn.classList.toggle('on', !!rec);
+  recBtn.title = rec ? 'Stop recording (R)' : 'Record (R)';
+  playBtn.textContent = pt; playBtn.classList.toggle('on', !!replay); playBtn.disabled = !take || !!rec;
+  playBtn.title = replay ? 'Stop (P)' : 'Play the recording (P)';
+  recBtn.disabled = !!exporting;
+  if (force) {
+    for (const id of ['saveBtn', 'videoBtn']) document.getElementById(id).disabled = !take || !!rec || !!exporting;
+    if (!exporting) takeInfo.textContent = take ? fmtT(take.duration) : 'nothing recorded yet';
+  }
+}
+recBtn.onclick = () => { rec ? stopRec() : startRec(); recBtn.blur(); };
+playBtn.onclick = () => { replay ? stopReplay() : playTake(); playBtn.blur(); };
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+const fileBase = () => ((take && take.title) || 'meend-pad').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'meend-pad';
+// One event per line, so a recording file stays readable and diffs well.
+function takeJSON(t) {
+  const meta = Object.assign({}, t); delete meta.events;
+  return JSON.stringify(meta, null, 2).slice(0, -2) + ',\n  "events": [\n' + t.events.map(e => '    ' + JSON.stringify(e)).join(',\n') + '\n  ]\n}\n';
+}
+document.getElementById('saveBtn').onclick = e => {
+  if (!take) return;
+  downloadBlob(new Blob([takeJSON(take)], { type: 'application/json' }), fileBase() + '.meend.json'); e.target.blur();
+};
+const fileIn = document.getElementById('fileIn');
+document.getElementById('openBtn').onclick = e => { fileIn.click(); e.target.blur(); };
+function openFile(file) {
+  if (!file) return;
+  file.text().then(txt => { if (rec) stopRec(); if (replay) stopReplay(); setTake(JSON.parse(txt)); })
+    .catch(err => { takeInfo.textContent = 'could not open: ' + (err.message || err); });
+}
+fileIn.onchange = () => { openFile(fileIn.files[0]); fileIn.value = ''; };
+window.addEventListener('dragover', e => { e.preventDefault(); });
+window.addEventListener('drop', e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
+
+// Video export. The recording plays in real time while the board and the sound are captured together.
+async function exportVideo() {
+  if (!take || exporting) return null;
+  if (!window.MediaRecorder || !cv.captureStream) { takeInfo.textContent = 'this browser cannot save video'; return null; }
+  await initAudio();
+  if (!outNode) return null;
+  if (actx.state !== 'running') await actx.resume();
+  const dest = actx.createMediaStreamDestination();
+  outNode.connect(dest);
+  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  // H.264 in MP4 plays almost everywhere (phones, WhatsApp), so it comes first where the browser can make it.
+  const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,opus', 'video/mp4;codecs=avc1',
+                 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6, audioBitsPerSecond: 192000 });
+  const chunks = [];
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  exporting = { mr };
+  updateRecButtons(true);
+  takeInfo.textContent = 'saving video. Let it play to the end';
+  return new Promise(resolve => {
+    mr.onstop = () => {
+      outNode.disconnect(dest);
+      const type = mr.mimeType || mime || 'video/webm', blob = new Blob(chunks, { type });
+      exporting = null; updateRecButtons(true);
+      downloadBlob(blob, fileBase() + (type.includes('mp4') ? '.mp4' : '.webm'));
+      resolve(blob);
+    };
+    mr.start(1000);
+    // a little tanpura before the first note and a tail after the last, for the reverb and any echo to fade
+    setTimeout(() => playTake(stopped => setTimeout(() => mr.state !== 'inactive' && mr.stop(), stopped ? 200 : 2500)), 300);
+  });
+}
+document.getElementById('videoBtn').onclick = e => { e.target.blur(); exportVideo(); };
+
 // ---------- controls ----------
 function seg(id, opts, key) {
   const el = document.getElementById(id); el.innerHTML = '';
@@ -1097,6 +1429,7 @@ seg('tuning', [['Shruti', 'shruti'], ['Equal', 'equal']], 'tuning');
 seg('tanFirst', [['Pa', 'Pa'], ['Ma', 'Ma'], ['Ni', 'Ni']], 'tanFirst');
 seg('fade', [['Fade', true], ['Keep', false]], 'fade');
 seg('theme', [['Dark', 'dark'], ['Light', 'light']], 'theme');
+seg('recSpeed', [['½×', 0.5], ['¾×', 0.75], ['1×', 1]], 'recSpeed');
 const thaatSel = document.getElementById('thaat');
 for (const k of Object.keys(THAATS)) { const o = document.createElement('option'); o.value = o.textContent = k; thaatSel.appendChild(o); }
 thaatSel.onchange = () => { S.thaat = thaatSel.value; save(); refresh(); thaatSel.blur(); };
@@ -1115,7 +1448,7 @@ document.getElementById('tanSlow').onclick = () => tanStep(-1);
 document.getElementById('tanFast').onclick = () => tanStep(1);
 for (const id of ['pullPx', 'tanVol', 'trail']) {
   const el = document.getElementById(id); el.value = S[id];
-  el.oninput = () => { S[id] = parseFloat(el.value); save(); if (id === 'tanVol') applyGains(); else refresh(); };
+  el.oninput = () => { S[id] = parseFloat(el.value); save(); if (id === 'tanVol') { applyGains(); recSettings(); } else refresh(); };
 }
 document.getElementById('clear').onclick = clearTrails;
 
@@ -1125,7 +1458,7 @@ function setVol(v) {
   S.vol = clamp(v, 0, 1); save();
   volEl.value = S.vol; volEl.style.setProperty('--p', (S.vol * 100).toFixed(1) + '%');
   volVal.textContent = Math.round(S.vol * 100);
-  applyGains();
+  applyGains(); recSettings();
 }
 volEl.oninput = () => setVol(parseFloat(volEl.value));
 volEl.addEventListener('wheel', e => { e.preventDefault(); setVol(S.vol - Math.sign(e.deltaY) * 0.03); }, { passive: false });
@@ -1135,7 +1468,9 @@ function toggleFs() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 }
-document.getElementById('fs').onclick = toggleFs;
+document.getElementById('fs').onclick = e => { toggleFs(); e.target.blur(); };
+// iPhones have no fullscreen for web pages, so the button is hidden there.
+if (!document.fullscreenEnabled) document.getElementById('fs').classList.add('hide');
 const help = document.getElementById('help');
 document.getElementById('helpBtn').onclick = () => { help.hidden = false; };
 
@@ -1155,15 +1490,19 @@ const markTouch = () => document.documentElement.classList.add('touch');
 if (window.matchMedia && matchMedia('(pointer: coarse)').matches) markTouch();
 window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') markTouch(); }, true);
 const echoBtn = document.getElementById('echoBtn');
-echoBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); echo(); });
+echoBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!replay) echo(); });
 echoBtn.addEventListener('contextmenu', e => e.preventDefault());
 document.getElementById('startBtn').onclick = () => { help.hidden = true; initAudio(); };
+document.getElementById('startPlayBtn').onclick = () => { help.hidden = true; initAudio(); playTake(); };
+const loopBtn = document.getElementById('loopBtn'), keepSaBtn = document.getElementById('keepSaBtn');
+loopBtn.onclick = () => { S.recLoop = !S.recLoop; save(); refresh(); loopBtn.blur(); };
+keepSaBtn.onclick = () => { S.keepSa = !S.keepSa; save(); refresh(); keepSaBtn.blur(); };
 
 function refresh() {
   document.getElementById('barSummary').textContent =
     `${TONES[S.tone].label} · Sa ${NOTE[S.saPc]}${S.saOct} · ${S.thaat}${S.tanOn ? ' · tanpura on' : ''}`;
   markSeg('saNotes', S.saPc); markSeg('tone', S.tone); markSeg('snap', S.snap); markSeg('geo', S.geo);
-  markSeg('theme', applyTheme());
+  markSeg('theme', applyTheme()); readOvStyle();
   markSeg('tuning', S.tuning); markSeg('tanFirst', S.tanFirst); markSeg('fade', S.fade);
   thaatSel.value = S.thaat;
   document.getElementById('octVal').textContent = S.saOct;
@@ -1177,19 +1516,31 @@ function refresh() {
   ts.title = 'One round of the four strings takes ' + (4.7 / S.tanSpeed).toFixed(1) + ' s';
   for (const id of ['tanSlow', 'tanFast']) document.getElementById(id).disabled = !S.tanOn;
   ts.previousElementSibling.previousElementSibling.classList.toggle('off', !S.tanOn);
+  markSeg('recSpeed', S.recSpeed);
+  loopBtn.classList.toggle('on', S.recLoop); keepSaBtn.classList.toggle('on', S.keepSa);
+  if (replay && replay.speed !== S.recSpeed) {   // change speed mid-replay without a jump
+    const now = performance.now(), el = (now - replay.t0) * replay.speed;
+    replay.speed = S.recSpeed; replay.t0 = now - el / replay.speed;
+  }
   buildFrets(); if (W) drawBg();
   applyAudio();
+  recSettings();
 }
 
 // Capture phase, so these keys work even when a button or the thaat menu has keyboard focus.
 window.addEventListener('keydown', e => {
+  if (e.target && e.target.matches && e.target.matches('input[type=text]')) {   // typing a title
+    if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
+    return;
+  }
   const k = e.key.toLowerCase();
   // number keys 1 to 5 (top row or keypad) pick the tones in toolbar order
   const dig = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), toneKey = dig ? Object.keys(TONES)[+dig[1] - 1] : null;
-  const mine = e.code === 'Space' || k === 'x' || k === 't' || k === 'f' || !!toneKey;
+  const mine = e.code === 'Space' || k === 'x' || k === 't' || k === 'f' || k === 'r' || k === 'p' || !!toneKey;
   if (!mine) {
     if (e.key === 'Escape') {
       help.hidden = true;
+      if (replay && !exporting) stopReplay();
     }
     return;
   }
@@ -1197,8 +1548,10 @@ window.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   const ae = document.activeElement;
   if (ae && ae !== document.body) ae.blur();
-  if (e.code === 'Space') { if (!e.repeat) echo(); }
+  if (e.code === 'Space') { if (!e.repeat && !replay) echo(); }
   else if (e.repeat) return;
+  else if (k === 'r') { if (!exporting) rec ? stopRec() : startRec(); }
+  else if (k === 'p') { if (!exporting && take) replay ? stopReplay() : playTake(); }
   else if (toneKey) { S.tone = toneKey; save(); refresh(); }
   else if (k === 'x') clearTrails();
   else if (k === 't') { S.tanOn = !S.tanOn; save(); initAudio(); refresh(); }
@@ -1212,6 +1565,25 @@ setBar(S.barOpen);
 refresh();
 layout();
 requestAnimationFrame(frame);
+
+// A recording named in the address (index.html?rec=recordings/yaman.meend.json) is loaded and offered on the start card.
+// Otherwise the last take made or opened in this browser comes back.
+(function loadInitialTake() {
+  const src = new URLSearchParams(location.search).get('rec');
+  if (src) {
+    fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(t => {
+      setTake(t);
+      const note = document.getElementById('takeNote');
+      // "by" is free text (a name, or a sentence about where the take comes from), so it stands on its own
+      const by = (t.by || '').trim();
+      note.textContent = 'Recording loaded: ' + (t.title || 'untitled') + ' (' + fmtT(t.duration) + ').' + (by ? ' ' + by + (/[.!?]$/.test(by) ? '' : '.') : '');
+      note.hidden = false; document.getElementById('startPlayBtn').hidden = false;
+    }).catch(err => { takeInfo.textContent = 'could not load the recording (' + err.message + ')'; });
+    return;
+  }
+  try { const t = JSON.parse(localStorage.getItem('meendpad-take') || 'null'); if (t) setTake(t); } catch (e) {}
+})();
+updateRecButtons(true);
 </script>
 </body>
 </html>
