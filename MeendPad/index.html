@@ -49,13 +49,18 @@ html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:13
 .tbtn{width:78px;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums;padding-left:4px;padding-right:4px}
 #recBtn{color:var(--rec);border-color:var(--rec)}
 #recBtn.on{background:var(--rec);color:#fff;font-weight:600}
+#recBtn.paused{font-weight:600;border-style:dashed}
+#newBtn{width:74px;white-space:nowrap;padding-left:4px;padding-right:4px}
+#newBtn.ask{background:var(--rec);color:#fff;border-color:var(--rec);font-weight:600}
 #playBtn.on{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
 #takeTitle{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:4px;padding:4px 6px;width:150px;
   user-select:text;-webkit-user-select:text}
 #takeInfo{min-width:0;white-space:nowrap}
 #fs.hide{display:none}
 /* With the settings hidden on a phone held sideways, the top row stays on one line. */
-@media (max-width: 900px){ #bar.collapsed #pmeter{display:none} #bar #vol{width:120px} #bar #astat{width:100px;font-size:10px} }
+@media (max-width: 1000px){ #bar.collapsed #pmeter{display:none} #bar #vol{width:120px} #bar #astat{width:100px;font-size:10px}
+  #bar.collapsed #astat.ok{display:none} #newBtn{width:56px} }   /* "audio on" needs no room; problems still show */
+@media (max-width: 760px){ .volgrp{padding:4px 8px;gap:6px} .volgrp .lbl{display:none} #bar #vol{width:100px} .tbtn{width:66px} #newBtn{width:50px} }
 #takeNote{margin-top:10px;color:var(--brass);font-weight:600}
 #barSummary{display:none;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:12px}
 #bar.collapsed #barSummary{display:block}
@@ -136,7 +141,7 @@ html.touch .fab{display:block}
   .notes button{min-width:27px;padding:7px 2px}
   .card{padding:16px 18px;font-size:13px}
   .volgrp{padding:4px 8px;gap:6px} .volgrp .lbl{display:none} #vol{width:96px}
-  .tbtn{width:66px} #takeTitle{width:120px}
+  .tbtn{width:66px} #newBtn{width:64px} #takeTitle{width:120px}
 }
 </style>
 </head>
@@ -146,7 +151,7 @@ html.touch .fab{display:block}
     <button id="barToggle" aria-expanded="true" aria-controls="bar" title="Show or hide the settings">Settings</button>
     <button id="fs" title="Fullscreen (F)">Fullscreen</button>
     <div class="grp volgrp keep"><span class="lbl">Volume</span><input type="range" id="vol" class="vslider" min="0" max="1" step="0.01" aria-label="Base volume"><span class="val" id="volVal"></span></div>
-    <div class="grp keep"><button id="recBtn" class="tbtn" title="Record (R)">● Rec</button><button id="playBtn" class="tbtn" title="Play the recording (P)" disabled>▶ Play</button></div>
+    <div class="grp keep"><button id="recBtn" class="tbtn" title="Record (R)">● Rec</button><button id="newBtn" title="Throw the current take away and start a new recording (N)" disabled>New</button><button id="playBtn" class="tbtn" title="Play the recording (P)" disabled>▶ Play</button></div>
     <span id="barSummary"></span>
     <div class="grp"><span class="lbl">Sa</span><div class="seg notes" id="saNotes" title="Base pitch (Sa)"></div></div>
     <div class="grp"><span class="lbl">Octave</span><button id="octDn" aria-label="Octave down">−</button><span class="val" id="octVal">3</span><button id="octUp" aria-label="Octave up">+</button><span class="val" id="saHz"></span></div>
@@ -206,7 +211,8 @@ html.touch .fab{display:block}
         <div class="keys">
           <kbd>Space</kbd><span>echo</span>
           <kbd>1</kbd><span>to <kbd>8</kbd>: tone (1 Voice male, 2 Voice female, 3 Flute, 4 Rudra veena, 5 and 6 Violin, 7 and 8 Cello)</span>
-          <kbd>R</kbd><span>record, and again to stop</span>
+          <kbd>R</kbd><span>record. Again to pause, and again to resume the same take</span>
+          <kbd>N</kbd><span>throw the current take away and start a new recording (save first to keep it)</span>
           <kbd>P</kbd><span>play the recording, and again to stop</span>
           <kbd>X</kbd><span>clear trails and stop echoes (or the pen's eraser)</span>
           <kbd>T</kbd><span>tanpura on or off</span>
@@ -1391,39 +1397,65 @@ function recT(ts) {
   const t = Math.max(rec.lastT, Math.round((ts === undefined ? performance.now() : ts) - rec.t0));
   rec.lastT = t; return t;
 }
-function recPush(kind, ts) { if (rec) rec.events.push([recT(ts), kind]); }
+function recPush(kind, ts) { if (rec && !rec.paused) rec.events.push([recT(ts), kind]); }
 function recPoint(kind, ts, info, p, pen) {
-  if (!rec) return;
+  if (!rec || rec.paused) return;
   const t = recT(ts), E = rec.events, last = E[E.length - 1];
   const q = [rnd(info.xc, 10), rnd(info.bend, 10), rnd(info.w, 100), rnd(p, 1000)];
   if (kind === 'd') E.push([t, 'd', pen ? 1 : 0, ...q]);
   else if (!(last && last[1] === 'm' && t - last[0] < 8)) E.push([t, 'm', ...q]);   // about 120 points a second is plenty
 }
 function recSettings() {
-  if (!rec) return;
+  if (!rec || rec.paused) return;
   const now = recSettingsNow(), ch = {};
   let any = false;
   for (const k of REC_KEYS) if (now[k] !== rec.last[k]) { ch[k] = now[k]; any = true; }
   if (any) { rec.events.push([recT(), 's', ch]); rec.last = now; }
 }
+// R (or the Rec button) starts recording, pauses it, and resumes it. A paused recording is a complete take that can be
+// played, saved or made into a video, and R then carries on the same take, with no gap where it was paused.
+// N throws the current take away and starts a new recording at once.
 function startRec() {
   if (replay) stopReplay();
   initAudio();
   if (take && titleEl.value.trim() === (take.title || '')) titleEl.value = '';   // a new take gets its own title
-  rec = { t0: performance.now(), lastT: 0, events: [], settings: recSettingsNow() };
+  rec = { t0: performance.now(), lastT: 0, events: [], settings: recSettingsNow(), paused: false };
   rec.last = rec.settings;
   if (stroke && live) recPoint('d', undefined, live, livePressure, stroke.pen);   // already playing, so start from here
   updateRecButtons(true);
 }
-function stopRec() {
-  if (!rec) return;
+function pauseRec() {
+  if (!rec || rec.paused) return;
   if (stroke) recPush('u');
-  const duration = recT() + 300, r = rec;
-  rec = null;
-  if (!r.events.some(e => e[1] === 'd')) { updateRecButtons(true); return; }   // nothing was played
-  setTake({ format: 'meendpad-recording', version: 1, title: titleEl.value.trim() || `${S.thaat} ${new Date().toLocaleDateString()}`,
-            created: new Date().toISOString(), duration, settings: r.settings, events: r.events });
+  const duration = recT() + 300;
+  rec.paused = true; rec.pausedAt = performance.now();
+  if (rec.events.some(e => e[1] === 'd'))   // something was played, so it becomes the take
+    setTake({ format: 'meendpad-recording', version: 1, title: titleEl.value.trim() || `${S.thaat} ${new Date().toLocaleDateString()}`,
+              created: rec.created || (rec.created = new Date().toISOString()), duration, settings: rec.settings,
+              events: rec.events.slice() }, true);
+  updateRecButtons(true);
 }
+function resumeRec() {
+  if (!rec || !rec.paused) return;
+  if (replay) stopReplay();
+  rec.t0 += performance.now() - rec.pausedAt;   // time carries on from where it was paused
+  rec.paused = false;
+  recSettings();   // settings changed while paused
+  if (stroke && live) recPoint('d', undefined, live, livePressure, stroke.pen);
+  updateRecButtons(true);
+}
+function toggleRec() { if (exporting) return; !rec ? startRec() : rec.paused ? resumeRec() : pauseRec(); }
+function newTake() {
+  if (exporting) return;
+  const lost = take && take.unsaved;
+  if (replay) stopReplay();
+  rec = null; take = null;
+  startRec();
+  if (lost) note('the unsaved take was discarded');
+}
+// a short message in place of the take's length, for a few seconds
+let noteTimer = 0;
+function note(text) { takeInfo.textContent = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => updateRecButtons(true), 3000); }
 
 const titleEl = document.getElementById('takeTitle'), takeInfo = document.getElementById('takeInfo');
 // Keep the last take in the browser. Writing a long take takes some milliseconds, so wait until the page is idle.
@@ -1433,12 +1465,13 @@ function storeTake() {
   const run = () => { storeQueued = false; try { localStorage.setItem('meendpad-take', JSON.stringify(take)); } catch (e) {} };   // too large for storage is fine
   window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 500);
 }
-function setTake(t) {
+function setTake(t, unsaved) {
   if (!t || t.format !== 'meendpad-recording' || !Array.isArray(t.events) || typeof t.settings !== 'object')
     throw new Error('This is not a Meend Pad recording.');
   const last = t.events.length ? t.events[t.events.length - 1][0] : 0;
   t.duration = Math.max(+t.duration || 0, last);
   take = t; titleEl.value = t.title || '';
+  Object.defineProperty(take, 'unsaved', { value: !!unsaved, writable: true, enumerable: false });   // not written to the file
   storeTake();
   updateRecButtons(true);
 }
@@ -1460,8 +1493,8 @@ function applySettings(set) {
   paintTanVol(); setVol(S.vol); save(); refresh();
 }
 function playTake(onEnd) {
+  if (rec) pauseRec();   // playing pauses a recording, which can be resumed afterwards
   if (!take || !take.events.length) return;
-  if (rec) stopRec();
   if (replay) stopReplay();
   if (stroke) strokeUp();
   initAudio();
@@ -1536,7 +1569,7 @@ function readOvStyle() {
 }
 function drawRecOverlay(g, now) {
   let text, frac = null, col;
-  if (rec) { text = '● REC ' + fmtT(now - rec.t0); col = ovStyle.rec; }
+  if (rec && !replay) { text = rec.paused ? '❚❚ PAUSED ' + fmtT(rec.pausedAt - rec.t0) : '● REC ' + fmtT(now - rec.t0); col = ovStyle.rec; }
   else {
     const el = clamp((now - replay.t0) * replay.speed, 0, take.duration);
     frac = el / take.duration; col = PAL.accent;
@@ -1560,22 +1593,38 @@ const recBtn = document.getElementById('recBtn'), playBtn = document.getElementB
 let recBtnState = '';
 function updateRecButtons(force) {
   const now = performance.now();
-  const rt = rec ? '■ ' + fmtT(now - rec.t0) : '● Rec';
+  const rt = !rec ? '● Rec' : rec.paused ? '● ' + fmtT(rec.pausedAt - rec.t0) : '❚❚ ' + fmtT(now - rec.t0);
   const pt = replay ? '■ ' + fmtT(clamp((now - replay.t0) * replay.speed, 0, take.duration)) : '▶ Play';
   const key = rt + pt;
   if (key === recBtnState && !force) return;
   recBtnState = key;
-  recBtn.textContent = rt; recBtn.classList.toggle('on', !!rec);
-  recBtn.title = rec ? 'Stop recording (R)' : 'Record (R)';
-  playBtn.textContent = pt; playBtn.classList.toggle('on', !!replay); playBtn.disabled = !take || !!rec;
+  const recording = !!rec && !rec.paused;
+  recBtn.textContent = rt; recBtn.classList.toggle('on', recording); recBtn.classList.toggle('paused', !!rec && rec.paused);
+  recBtn.title = !rec ? 'Record (R). N starts a new take' : rec.paused ? 'Resume recording (R). N starts a new take' : 'Pause recording (R)';
+  playBtn.textContent = pt; playBtn.classList.toggle('on', !!replay); playBtn.disabled = !take && !recording;
   playBtn.title = replay ? 'Stop (P)' : 'Play the recording (P)';
   recBtn.disabled = !!exporting;
+  newBtn.disabled = !!exporting || (!rec && !take);
   if (force) {
-    for (const id of ['saveBtn', 'videoBtn']) document.getElementById(id).disabled = !take || !!rec || !!exporting;
+    for (const id of ['saveBtn', 'videoBtn']) document.getElementById(id).disabled = !take || recording || !!exporting;
     if (!exporting) takeInfo.textContent = take ? fmtT(take.duration) : 'nothing recorded yet';
   }
 }
-recBtn.onclick = () => { rec ? stopRec() : startRec(); recBtn.blur(); };
+recBtn.onclick = () => { toggleRec(); recBtn.blur(); };
+// The New button does what N does. If the take was not saved it asks first, since a stray tap on a phone would lose it:
+// the first tap turns it into "Discard?" for 3 seconds, and a second tap confirms.
+const newBtn = document.getElementById('newBtn');
+let newAsk = 0;
+newBtn.onclick = () => {
+  newBtn.blur();
+  if (take && take.unsaved && !newAsk) {
+    newBtn.textContent = 'Discard?'; newBtn.classList.add('ask');
+    newAsk = setTimeout(() => { newAsk = 0; newBtn.textContent = 'New'; newBtn.classList.remove('ask'); }, 3000);
+    return;
+  }
+  clearTimeout(newAsk); newAsk = 0; newBtn.textContent = 'New'; newBtn.classList.remove('ask');
+  newTake();
+};
 playBtn.onclick = () => { replay ? stopReplay() : playTake(); playBtn.blur(); };
 
 function downloadBlob(blob, name) {
@@ -1592,13 +1641,13 @@ function takeJSON(t) {
 }
 document.getElementById('saveBtn').onclick = e => {
   if (!take) return;
-  downloadBlob(new Blob([takeJSON(take)], { type: 'application/json' }), fileBase() + '.meend.json'); e.target.blur();
+  downloadBlob(new Blob([takeJSON(take)], { type: 'application/json' }), fileBase() + '.meend.json'); take.unsaved = false; e.target.blur();
 };
 const fileIn = document.getElementById('fileIn');
 document.getElementById('openBtn').onclick = e => { fileIn.click(); e.target.blur(); };
 function openFile(file) {
   if (!file) return;
-  file.text().then(txt => { if (rec) stopRec(); if (replay) stopReplay(); setTake(JSON.parse(txt)); })
+  file.text().then(txt => { const t = JSON.parse(txt); rec = null; if (replay) stopReplay(); setTake(t); })
     .catch(err => { takeInfo.textContent = 'could not open: ' + (err.message || err); });
 }
 fileIn.onchange = () => { openFile(fileIn.files[0]); fileIn.value = ''; };
@@ -1802,7 +1851,7 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   // number keys 1 to 8 (top row or keypad) pick the tones in menu order
   const dig = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), toneKey = dig ? Object.keys(TONES)[+dig[1] - 1] : null;
-  const mine = e.code === 'Space' || k === 'x' || k === 't' || k === 'f' || k === 'r' || k === 'p' || !!toneKey;
+  const mine = e.code === 'Space' || k === 'x' || k === 't' || k === 'f' || k === 'r' || k === 'n' || k === 'p' || !!toneKey;
   if (!mine) {
     if (e.key === 'Escape') {
       help.hidden = true; if (!startOv.hidden) started();
@@ -1816,8 +1865,9 @@ window.addEventListener('keydown', e => {
   if (ae && ae !== document.body) ae.blur();
   if (e.code === 'Space') { if (!e.repeat && !replay) echo(); }
   else if (e.repeat) return;
-  else if (k === 'r') { if (!exporting) rec ? stopRec() : startRec(); }
-  else if (k === 'p') { if (!exporting && take) replay ? stopReplay() : playTake(); }
+  else if (k === 'r') toggleRec();
+  else if (k === 'n') newTake();
+  else if (k === 'p') { if (!exporting && (take || rec)) replay ? stopReplay() : playTake(); }
   else if (toneKey) { S.tone = toneKey; save(); refresh(); }
   else if (k === 'x') clearTrails();
   else if (k === 't') { S.tanOn = !S.tanOn; save(); initAudio(); refresh(); }
