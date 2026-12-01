@@ -1654,6 +1654,79 @@ fileIn.onchange = () => { openFile(fileIn.files[0]); fileIn.value = ''; };
 window.addEventListener('dragover', e => { e.preventDefault(); });
 window.addEventListener('drop', e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
 
+// Chrome's MediaRecorder stamps each audio packet with the time it arrived, not with its length, so the packet durations in
+// its MP4 wander (2200 to 3400 samples for Opus packets of 2880), and players click at every mismatch. This rewrites the
+// audio track's timing in a fragmented MP4: each packet gets its true length, read from the packet itself (an Opus
+// packet's first byte gives its length, an AAC packet is 1024 samples), and each fragment starts at the running total.
+// The sound data and the video are not touched. A file in any other layout is returned unchanged.
+function fixMp4AudioTiming(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  const tag = o => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+  const boxes = (off, end) => {
+    const out = [];
+    while (off + 8 <= end) {
+      let size = dv.getUint32(off), hdr = 8;
+      if (size === 1) { size = Number(dv.getBigUint64(off + 8)); hdr = 16; } else if (size === 0) size = end - off;
+      if (size < hdr || off + size > end) break;
+      out.push({ off, size, hdr, type: tag(off + 4) }); off += size;
+    }
+    return out;
+  };
+  const kid = (box, t) => boxes(box.off + box.hdr, box.off + box.size).find(x => x.type === t);
+  const top = boxes(0, b.length), moov = top.find(x => x.type === 'moov');
+  if (!moov || !top.some(x => x.type === 'moof')) return buf;
+  // the audio track: its id, timescale and codec
+  let aid = 0, scale = 0, codec = '';
+  for (const trak of boxes(moov.off + 8, moov.off + moov.size).filter(x => x.type === 'trak')) {
+    const tkhd = kid(trak, 'tkhd'), mdia = kid(trak, 'mdia');
+    const hdlr = mdia && kid(mdia, 'hdlr'), mdhd = mdia && kid(mdia, 'mdhd');
+    if (!tkhd || !hdlr || !mdhd || tag(hdlr.off + 16) !== 'soun') continue;
+    aid = dv.getUint32(tkhd.off + 12 + (b[tkhd.off + 8] ? 16 : 8));
+    scale = dv.getUint32(mdhd.off + 12 + (b[mdhd.off + 8] ? 16 : 8));
+    const stbl = kid(kid(mdia, 'minf') || mdia, 'stbl'), stsd = stbl && kid(stbl, 'stsd');
+    codec = stsd ? tag(stsd.off + 20) : '';
+  }
+  if (!aid || !scale || (codec !== 'Opus' && codec !== 'mp4a')) return buf;
+  const opusSamples = (o, n) => {   // samples at 48 kHz in one Opus packet, from its TOC byte
+    if (n < 1) return 960;
+    const toc = b[o], cfg = toc >> 3, c = toc & 3;
+    const ms = cfg < 12 ? [10, 20, 40, 60][cfg & 3] : cfg < 16 ? [10, 20][cfg & 1] : [2.5, 5, 10, 20][cfg & 3];
+    const frames = c === 0 ? 1 : c < 3 ? 2 : (n > 1 ? b[o + 1] & 63 : 1);
+    return Math.round(ms * 48 * frames);
+  };
+  let t = -1;
+  for (const moof of top.filter(x => x.type === 'moof')) {
+    for (const traf of boxes(moof.off + 8, moof.off + moof.size).filter(x => x.type === 'traf')) {
+      const tfhd = kid(traf, 'tfhd'), tfdt = kid(traf, 'tfdt'), trun = kid(traf, 'trun');
+      if (!tfhd || !trun || dv.getUint32(tfhd.off + 12) !== aid) continue;
+      const hf = dv.getUint32(tfhd.off + 8) & 0xffffff, rf = dv.getUint32(trun.off + 8) & 0xffffff;
+      if (!(rf & 0x100)) return buf;   // no per-packet durations to correct
+      let base = moof.off;
+      if (hf & 1) base = Number(dv.getBigUint64(tfhd.off + 16));
+      let p = trun.off + 16, data = base;
+      if (rf & 1) { data = base + dv.getInt32(p); p += 4; }
+      if (rf & 4) p += 4;
+      const n = dv.getUint32(trun.off + 12), defSize = (hf & 0x10) ? dv.getUint32(tfhd.off + 16 + (hf & 1 ? 8 : 0) + (hf & 2 ? 4 : 0) + (hf & 8 ? 4 : 0)) : 0;
+      // the fragment starts where the previous one ended (the first keeps its own start)
+      if (tfdt) {
+        const v1 = b[tfdt.off + 8] === 1;
+        if (t < 0) t = v1 ? Number(dv.getBigUint64(tfdt.off + 12)) : dv.getUint32(tfdt.off + 12);
+        else if (v1) dv.setBigUint64(tfdt.off + 12, BigInt(t)); else dv.setUint32(tfdt.off + 12, t);
+      }
+      for (let i = 0; i < n; i++) {
+        let q = p; const durAt = q; q += 4;
+        const size = (rf & 0x200) ? dv.getUint32(q) : defSize; if (rf & 0x200) q += 4;
+        if (rf & 0x400) q += 4; if (rf & 0x800) q += 4;
+        // Opus counts at 48 kHz. An AAC frame is 1024 samples, and its track's timescale is the sample rate.
+        const d = codec === 'Opus' ? Math.round(opusSamples(data, size) * scale / 48000) : 1024;
+        if (t < 0) t = 0;
+        dv.setUint32(durAt, d); t += d; data += size; p = q;
+      }
+    }
+  }
+  return buf;
+}
+
 // Video export. The recording plays in real time while the board and the sound are captured together.
 // The video has a board of its own, always landscape at a fixed size, with the swara and note names above and below it.
 // Turning the phone, opening the settings or resizing the window changes only the screen, not the video.
@@ -1690,9 +1763,13 @@ async function exportVideo() {
   updateRecButtons(true);
   takeInfo.textContent = 'saving video. Let it play to the end';
   return new Promise(resolve => {
-    mr.onstop = () => {
+    mr.onstop = async () => {
       outNode.disconnect(dest);
-      const type = mr.mimeType || mime || 'video/webm', blob = new Blob(chunks, { type });
+      const type = mr.mimeType || mime || 'video/webm';
+      let blob = new Blob(chunks, { type });
+      if (type.includes('mp4')) {
+        try { blob = new Blob([fixMp4AudioTiming(await blob.arrayBuffer())], { type }); } catch (e) {}   // keep the original if anything is unexpected
+      }
       exporting = null; updateRecButtons(true);
       downloadBlob(blob, fileBase() + (type.includes('mp4') ? '.mp4' : '.webm'));
       resolve(blob);
