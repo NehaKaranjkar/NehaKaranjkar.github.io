@@ -30,10 +30,11 @@
   --font-num: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
   color-scheme: dark;
 }
+/* Light theme: a grey-blue frame around an ivory board. */
 :root[data-theme="light"]{
-  --ground:#e9e3d8; --rail:#f6f1e8; --wood:#e2cfad; --line:#cbbca6; --ink:#271e16; --mute:#6c5e4f;
-  --brass:#a86f12; --brass-ink:#fffaf0; --btn:#efe7da; --btn-hover:#a08c72; --track:#d9cdbb;
-  --scrim:rgba(233,227,216,.86); --good:#2f8a3a; --bad:#b4472c; --vol:#0f7f70; --vol-bg:rgba(15,127,112,.1); --rec:#c0392b;
+  --ground:#d5dde6; --rail:#eaeff4; --wood:#f8f3e2; --line:#b4c0cc; --ink:#1c2834; --mute:#55636f;
+  --brass:#3d6089; --brass-ink:#ffffff; --btn:#dfe6ed; --btn-hover:#7689a0; --track:#c6d0da;
+  --scrim:rgba(213,221,230,.86); --good:#2f7a3a; --bad:#b4472c; --vol:#0f7f70; --vol-bg:rgba(15,127,112,.1); --rec:#c0392b;
   color-scheme: light;
 }
 *{box-sizing:border-box}
@@ -80,12 +81,16 @@ input[type=range]:disabled,button:disabled{opacity:.35;cursor:default}
 .volgrp{background:var(--vol-bg);border:1px solid var(--vol);border-radius:8px;padding:4px 12px 4px 10px;gap:10px}
 .volgrp .lbl{color:var(--vol);font-weight:700;margin-right:0}
 .volgrp .val{color:var(--vol);font-weight:700}
-#vol{-webkit-appearance:none;appearance:none;width:170px;height:8px;margin:0;border-radius:4px;cursor:pointer;
+/* Every volume control (main and tanpura) has the same teal slider. */
+input[type=range].vslider{-webkit-appearance:none;appearance:none;width:170px;height:8px;margin:0;border-radius:4px;cursor:pointer;
   background:linear-gradient(to right,var(--vol) var(--p,70%),var(--track) var(--p,70%))}
-#vol::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:var(--vol);
+.vslider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:var(--vol);
   border:3px solid var(--rail);box-shadow:0 0 0 1px var(--vol),0 1px 3px rgba(0,0,0,.35)}
-#vol::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--vol);border:3px solid var(--rail);box-shadow:0 0 0 1px var(--vol)}
-#vol::-moz-range-track{background:transparent}
+.vslider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--vol);border:3px solid var(--rail);box-shadow:0 0 0 1px var(--vol)}
+.vslider::-moz-range-track{background:transparent}
+input[type=range]#tanVol{width:90px;height:6px;margin:0 4px}
+#tanVol::-webkit-slider-thumb{width:17px;height:17px}
+.sub.vsub{color:var(--vol);font-weight:600}
 /* Status items have fixed widths so changing text can never re-wrap the bar and resize the board. */
 #status{margin-left:auto;display:flex;align-items:center;gap:12px;padding-left:10px;flex:none}
 #pmeter{display:flex;flex-direction:column;gap:3px;align-items:flex-start;width:130px;flex:none}
@@ -104,6 +109,17 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 #astat.ok{color:var(--good)}
 #astat.bad{color:var(--bad)}
 .card .go{margin-top:12px;font-size:15px;padding:8px 18px}
+.card h3{margin:16px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--brass)}
+.card p{margin:6px 0}
+.card ul{margin:4px 0}
+.card li{margin:3px 0}
+.card .close{float:right;margin:-6px -10px 0 8px;font-size:18px;line-height:1;padding:4px 10px;border-color:transparent;background:transparent}
+.card .lead{font-size:14px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:6px 0;align-items:baseline}
+.keys kbd{justify-self:start}
+#startCard{max-width:460px;text-align:center}
+#startCard p{margin:8px 0}
+#helpBtn{font-weight:600}
 /* Echo button for touch screens, which have no Space key. Hold a note with one finger and tap it with another. */
 .fab{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));display:none;
   padding:12px 20px;border-radius:999px;font-weight:700;font-size:14px;color:var(--vol);background:var(--rail);border:2px solid var(--vol);
@@ -129,54 +145,81 @@ html.touch .fab{display:block}
   <div id="bar">
     <button id="barToggle" aria-expanded="true" aria-controls="bar" title="Show or hide the settings">Settings</button>
     <button id="fs" title="Fullscreen (F)">Fullscreen</button>
-    <div class="grp volgrp keep"><span class="lbl">Volume</span><input type="range" id="vol" min="0" max="1" step="0.01" aria-label="Base volume"><span class="val" id="volVal"></span></div>
+    <div class="grp volgrp keep"><span class="lbl">Volume</span><input type="range" id="vol" class="vslider" min="0" max="1" step="0.01" aria-label="Base volume"><span class="val" id="volVal"></span></div>
     <div class="grp keep"><button id="recBtn" class="tbtn" title="Record (R)">● Rec</button><button id="playBtn" class="tbtn" title="Play the recording (P)" disabled>▶ Play</button></div>
     <span id="barSummary"></span>
     <div class="grp"><span class="lbl">Sa</span><div class="seg notes" id="saNotes" title="Base pitch (Sa)"></div></div>
     <div class="grp"><span class="lbl">Octave</span><button id="octDn" aria-label="Octave down">−</button><span class="val" id="octVal">3</span><button id="octUp" aria-label="Octave up">+</button><span class="val" id="saHz"></span></div>
     <div class="grp"><span class="lbl">Thaat</span><select id="thaat"></select></div>
-    <div class="grp"><span class="lbl">Tone</span><div class="seg" id="tone"></div></div>
-    <div class="grp"><span class="lbl">Frets</span><div class="seg" id="snap"></div><div class="seg" id="geo" title="Fret spacing"></div></div>
-    <div class="grp"><span class="lbl">Tuning</span><div class="seg" id="tuning"></div></div>
+    <div class="grp"><span class="lbl">Tone</span><select id="tone" title="Keys 1 to 8 pick the tone, even while you play"></select></div>
+    <div class="grp"><span class="lbl">Frets</span><div class="seg" id="snap"></div><select id="geo" title="Fret spacing"></select></div>
+    <div class="grp"><span class="lbl">Tuning</span><select id="tuning"></select></div>
     <div class="grp"><span class="lbl">Meend</span>
       <span class="sub">depth</span><input type="range" id="pullPx" min="12" max="60" step="1" aria-label="Pen travel for the first semitone of meend" title="Pen travel for the first semitone of meend"><span class="val" id="pullPxVal"></span></div>
     <div class="grp" title="Space or a pen side button leaves the held note sounding and fading over this time, while a new voice carries on"><span class="lbl">Echo</span><span class="sub">trail</span><input type="range" id="trail" min="0.5" max="12.5" step="0.5" aria-label="Echo trail time in seconds, or hold at the far right"><span class="val" id="trailVal"></span></div>
-    <div class="grp"><span class="lbl">Tanpura</span><button id="tanOn">Off</button><div class="seg" id="tanFirst"></div>
-      <span class="sub">level</span><input type="range" id="tanVol" min="0" max="1" step="0.01" aria-label="Tanpura volume" title="Tanpura volume">
+    <div class="grp"><span class="lbl">Tanpura</span><button id="tanOn">Off</button><select id="tanFirst" title="First string" aria-label="Tanpura first string"></select><select id="tanOct" title="Tanpura octave, relative to the board's Sa" aria-label="Tanpura octave"></select>
+      <span class="sub vsub">level</span><input type="range" id="tanVol" class="vslider" min="0" max="1" step="0.01" aria-label="Tanpura volume" title="Tanpura volume">
       <span class="sub">speed</span><button id="tanSlow" aria-label="Tanpura slower">−</button><span class="val" id="tanSpeedVal"></span><button id="tanFast" aria-label="Tanpura faster">+</button></div>
-    <div class="grp"><span class="lbl">Trails</span><div class="seg" id="fade"></div><button id="clear" title="Clear trails (X)">Clear</button></div>
+    <div class="grp" title="How long the curves stay on the board. At the far right they stay until cleared."><span class="lbl">Trails</span><span class="sub">fade</span><input type="range" id="fadeT" min="0.5" max="15.5" step="0.5" aria-label="Trail fade time in seconds, or keep at the far right"><span class="val" id="fadeTVal"></span><button id="clear" title="Clear trails (X)">Clear</button></div>
     <div class="grp"><span class="lbl">Recording</span><input type="text" id="takeTitle" placeholder="Title" aria-label="Title of the recording" maxlength="80" spellcheck="false">
       <button id="saveBtn" title="Save the recording as a file to share">Save</button><button id="openBtn" title="Open a recording file">Open</button>
       <button id="videoBtn" title="Play the recording and save it as a video with sound">Video</button>
-      <span class="sub">speed</span><div class="seg" id="recSpeed" title="Replay speed. The pitch stays the same."></div>
+      <span class="sub">speed</span><select id="recSpeed" title="Replay speed. The pitch stays the same."></select>
       <button id="loopBtn" title="Replay over and over">Loop</button><button id="keepSaBtn" title="Replay in your own Sa instead of the recording's">My Sa</button>
       <span class="val" id="takeInfo"></span><input type="file" id="fileIn" accept=".json,application/json" hidden></div>
-    <div class="grp"><div class="seg" id="theme" title="Colour theme"></div><button id="helpBtn" title="Help">?</button></div>
+    <div class="grp"><span class="lbl">Theme</span><select id="theme" title="Colour theme"></select><button id="helpBtn" title="Features and how to play">Help</button></div>
     <div id="status">
       <div id="pmeter"><span id="ptype">pressure</span><div id="pbar"><i></i></div></div>
-      <div id="astat" title="Audio engine status">audio off</div>
+      <div id="astat" title="Audio engine status">tap to start audio</div>
     </div>
   </div>
   <div id="stage">
     <canvas id="cv"></canvas>
     <button id="echoBtn" class="fab" aria-label="Echo (same as Space)">Echo</button>
-    <div class="overlay" id="help">
-      <div class="card">
+    <div class="overlay" id="start" hidden>
+      <div class="card" id="startCard">
         <h2>Meend Pad</h2>
-        <div>The board is one sitar string. The open string is tuned to mandra Ma at the far left. Pitch rises to the right, fret by fret, up to taar Pa.</div>
-        <ul>
-          <li>On a phone or tablet, play with a finger or a stylus. Hold a note with one finger and tap <b>Echo</b> (bottom right) with another for an echo. Turn the phone sideways for more room. The <b>Settings</b> button at the top shows or hides the settings.</li>
-          <li>Press down with the pen, or click and drag with a mouse, to sound the note. The tone lasts as long as you hold it, and stops when you lift.</li>
-          <li>The <b>Volume</b> slider sets the base level. With a Wacom pen, lighter or heavier pressure moves the level around that base.</li>
-          <li>Left and right move along the string. <b>Snap</b> holds the frets of the chosen thaat like a sitar. <b>Free</b> slides continuously. Thin grey lines mark the notes the thaat leaves out. Fret spacing can be <b>Equal</b> or <b>Geometric</b> (closer together higher up, as on a real string).</li>
-          <li>The light band across the middle is the baseline. On the band you hear the fret note. Moving up from it raises the pitch, like pulling a string (meend). Moving down lowers it by the same scale, so the height of a curve always reads as pitch. Short coloured ticks on each fret mark where each swara lies, above or below that fret's note.</li>
-          <li>The pull can go as far as the board's edge. Faint lines mark each semitone. <b>Depth</b> sets how far the pen travels for the first semitone of meend. With <b>Geometric</b> spacing each further semitone takes a little less travel, like the frets. With <b>Equal</b> every semitone takes the same travel. Either way the vertical scale is the same on every fret.</li>
-          <li><kbd>Space</kbd> or a pen side button makes an echo. The note you are holding stays sounding where it is and fades out over the <b>Echo trail</b> time. Nothing new starts until you lift the pen and touch down again, so you can move to the next note and start it gracefully over the trailing one. It sounds like two people, one following the other. A shrinking ring marks each echo. Set the trail slider fully right for <b>hold</b>. Then the left note sustains until you press Space again with no note playing. You can change the Tone while an echo sounds. The echo keeps its own instrument. <kbd>X</kbd> or the eraser end clears the trails and stops any echoes still sounding. <kbd>T</kbd> toggles the tanpura. <kbd>F</kbd> goes fullscreen. <kbd>1</kbd> to <kbd>5</kbd> pick the tone (Cello, Violin, Voice male, Voice female, Flute), even while you play.</li>
-          <li><b>● Rec</b> (<kbd>R</kbd>) records what you play, with the settings you played it with. <b>▶ Play</b> (<kbd>P</kbd>) replays the sound and the curves. <b>Save</b> writes the recording to a small file you can send to a student, and <b>Open</b> (or dropping the file on the board) loads one. A student can slow the replay down, loop it, or play it in their own Sa with <b>My Sa</b>. <b>Video</b> replays it and saves a video with sound.</li>
-        </ul>
+        <p class="lead">A sitar-like string to play by drawing. Left and right move along the string, and up or down from the band bends the pitch, like a meend.</p>
+        <p style="color:var(--mute)">See <b>Help</b> at the top for features and how to play.</p>
         <div id="takeNote" hidden></div>
-        <div style="color:var(--mute)">Shruti tuning places each swara where Hindustani practice puts it for the chosen thaat, for example a lower komal re in Bhairav and Todi. Equal tuning uses Western equal temperament for comparison.</div>
         <button class="go on" id="startBtn">Start</button> <button class="go" id="startPlayBtn" hidden>▶ Play the recording</button>
+      </div>
+    </div>
+    <div class="overlay" id="help" hidden>
+      <div class="card" role="dialog" aria-label="Help">
+        <button class="close" id="helpClose" aria-label="Close help">×</button>
+        <h2>Meend Pad</h2>
+        <p class="lead">The board is one sitar string, from mandra Ma (the open string, far left) up to taar Pa. Draw on it to play.</p>
+        <h3>Playing</h3>
+        <ul>
+          <li>Press with the pen, a finger or the mouse. The note sounds while you hold and stops when you lift.</li>
+          <li>On the light band across the middle you hear the fret note. Above the band raises the pitch and below lowers it, so the height of a curve reads as pitch. Coloured ticks on each fret mark where each swara lies.</li>
+          <li>With a Wacom pen, pressure sets the loudness around the <b>Volume</b> level.</li>
+          <li><b>Snap</b> holds the thaat's frets like a sitar. <b>Free</b> slides continuously. Thin grey lines mark the notes the thaat leaves out.</li>
+          <li><b>Depth</b> sets how far the pen travels for the first semitone of meend. Faint lines mark each semitone.</li>
+        </ul>
+        <h3>Echo</h3>
+        <p><kbd>Space</kbd>, a pen side button, or the <b>Echo</b> button on a touch screen leaves the held note sounding. It fades over the <b>Echo trail</b> time. Lift and touch down again to start the next note over it. With the slider at the far right (<b>hold</b>), the echo sustains until you press Space again with no note playing. Each echo keeps its own tone.</p>
+        <h3>Recording</h3>
+        <p><b>● Rec</b> records what you play. <b>▶ Play</b> replays the sound and the curves. <b>Save</b> and <b>Open</b> keep a recording as a small file to share. <b>Speed</b>, <b>Loop</b> and <b>My Sa</b> (replay in your own Sa) help with practice. <b>Video</b> replays it and saves a landscape video of the board with sound. You can change the tone or the tanpura while it plays, and the video follows.</p>
+        <h3>Keys</h3>
+        <div class="keys">
+          <kbd>Space</kbd><span>echo</span>
+          <kbd>1</kbd><span>to <kbd>8</kbd>: tone (1 Voice male, 2 Voice female, 3 Flute, 4 Rudra veena, 5 and 6 Violin, 7 and 8 Cello)</span>
+          <kbd>R</kbd><span>record, and again to stop</span>
+          <kbd>P</kbd><span>play the recording, and again to stop</span>
+          <kbd>X</kbd><span>clear trails and stop echoes (or the pen's eraser)</span>
+          <kbd>T</kbd><span>tanpura on or off</span>
+          <kbd>F</kbd><span>fullscreen</span>
+          <kbd>Esc</kbd><span>close this help, or stop a replay</span>
+        </div>
+        <h3>Tuning</h3>
+        <p><b>Shruti</b> places each swara where Hindustani practice puts it for the chosen thaat, for example a lower komal re in Bhairav and Todi. <b>Equal</b> is Western equal temperament, for comparison.</p>
+        <h3>Tips</h3>
+        <ul>
+          <li>With a Wacom tablet, use Chrome and press <kbd>F</kbd> for fullscreen, so the whole tablet maps onto the board.</li>
+          <li>On a phone, turn it sideways for room. The <b>Settings</b> button shows or hides the settings. On iPhone, set the ring/silent switch to ring.</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -186,6 +229,7 @@ html.touch .fab{display:block}
 <script type="text/plain" id="worklet-src">
 const TWO_PI = Math.PI * 2;
 const BUF = 16384, MASK = BUF - 1;
+const VK = 40;   // most harmonics of the additive rudra veena
 
 // Plucked string as a digital waveguide loop (Karplus-Strong family).
 // Fractional delay uses 4-point Lagrange interpolation so pitch is exact and can glide smoothly.
@@ -330,8 +374,8 @@ class Reso {
   tick(x) { const y = this.A * x + this.B * this.y1 + this.C * this.y2; this.y2 = this.y1; this.y1 = y; return y; }
 }
 
-// One sounding instance of the melody instrument (bowed string, flute or voice).
-// mode 0 bowed string (cello, violin), 1 flute, 2 voice (aakar).
+// One sounding instance of the melody instrument (bowed string, flute, voice or rudra veena).
+// mode 0 bowed string (cello, violin), 1 flute, 2 voice (aakar), 3 plucked string with a jawari bridge (rudra veena).
 // gain arrives from the page as the pressure level (0 to about 1.7, 0.86 for a mouse) and is read here as effort.
 // Each instance belongs to one of two "players" (person 0 or 1). Player 1 has slightly higher formants and a slightly
 // different bow, so an echo sounds like a second person.
@@ -340,6 +384,7 @@ class Voice {
     this.sr = sr; this.K = K; this.person = person;
     this.fscale = person ? 1.035 : 1;
     this.bow = new BowedString(sr);
+    this.vA = new Float32Array(VK + 1); this.vT = new Float32Array(VK + 1); this.vJ = new Float32Array(VK + 1); this.vJT = new Float32Array(VK + 1);
     this.form = [0, 1, 2, 3, 4].map(() => new Reso());
     this.body = []; this.P = {}; this.mode = 0;
     this.on = false; this.pan = 0; this.panT = 0;
@@ -350,8 +395,13 @@ class Voice {
     this.gain = 0; this.gainT = 0; this.fg = 0;
     this.flut = 0; this.flut2 = 0;
     this.vph = 0; this.gPrev = 0; this.jit = 1; this.shim = 1; this.aspLp = 0; this.f1Now = 0;
+    this.vMove = 0; this.vLast = 0; this.vAmt = 0; this.vibPh = Math.random(); this.ah1 = this.ah2 = this.ax1 = this.ax2 = 0;
     this.ph = 0; this.chiff = 0; this.lo1 = this.bd1 = this.lo2 = this.bd2 = 0;
+    this.fdr = 0; this.fdr2 = 0; if (!this.fa) this.fa = new Float32Array(8);
     this.bow.neck.fill(0); this.bow.brg.fill(0); this.bow.lp = 0;
+    this.aHeld = false; this.aG = 0; this.at = 0;
+    this.vA.fill(0); this.vT.fill(0); this.held = false; this.vt = 0; this.vAmp = 0; this.vRel = 1; this.vNz = 0; this.vE = 0.5; this.vp = 0;
+    this.nlo = this.nbd = 0;
     for (const r of this.form) { r.y1 = 0; r.y2 = 0; }
     for (const b of this.body) { b.x1 = b.x2 = b.y1 = b.y2 = 0; }
     this.fadeAt = -1; this.fadeLen = 1; this.releasing = false; this.relG = 1; this.relD = 0;
@@ -366,11 +416,88 @@ class Voice {
     if (this.P.beta !== undefined) this.bow.beta = this.P.beta * (this.person ? 1.08 : 1);
     this.bow.setF(Math.exp(this.logF));
     if (this.P.formants) this.P.formants.forEach(([F, BW], i) => this.form[i].set(F * this.fscale, BW, sr));
+    if (mode === 3) this.veenaTable();
     this.f1Now = 0;
   }
+  // Rudra veena, as additive synthesis. Each harmonic's level is read from a spectral envelope measured on a dhrupad
+  // rudra veena recording: a broad hump from the gourds around 150 to 250 Hz, a dip around 600 to 1000 Hz, a resonance
+  // near 1.8 kHz and a fall above 2.5 kHz, applied at the harmonic's own frequency, so the colour moves with the pitch
+  // as on the instrument. On top of that the string loses about 4.5 dB per doubling of harmonic number.
+  // Pen-down plucks: the high partials start bright and settle within about 0.1 s, then everything decays slowly
+  // (a little faster for high partials), each harmonic flickers by a dB or two as the jawari makes it, and a short
+  // noise burst marks the stroke. Pressure at the pluck sets loudness and brightness. Lifting the pen damps the note.
+  veenaTable() {   // envelope in dB at 1/12-octave steps from 40 Hz, including the 1.8 kHz resonance
+    const P = this.P, bp = P.env || [[100, 0]], F = P.formant || [1800, 8, 0.15];
+    this.vTab = new Float32Array(120);
+    for (let i = 0; i < 120; i++) {
+      const lf = Math.log2(40) + i / 12; let v = bp[0][1];
+      for (let j = 0; j < bp.length - 1; j++) {
+        const a = Math.log2(bp[j][0]), b = Math.log2(bp[j + 1][0]);
+        if (lf >= a && lf <= b) { v = bp[j][1] + (bp[j + 1][1] - bp[j][1]) * (lf - a) / (b - a); break; }
+        if (lf > b) v = bp[j + 1][1];
+      }
+      const d = (lf - Math.log2(F[0])) / F[2];
+      this.vTab[i] = v + F[1] * Math.exp(-0.5 * d * d);
+    }
+  }
+  envDb(fr) {
+    const x = (Math.log2(Math.max(fr, 40)) - Math.log2(40)) * 12, i = Math.min(118, Math.floor(x)), u = Math.min(1, x - i);
+    return this.vTab[i] + (this.vTab[i + 1] - this.vTab[i]) * u;
+  }
+  pluck(gain) {
+    const P = this.P, e = Math.min(1, Math.max(0, gain / 1.72));
+    this.held = true; this.vt = 0; this.vRel = 1; this.vE = e;
+    this.vAmp = (P.amp || 1) * (0.35 + 0.65 * e); this.vNz = 1;
+  }
+  veenaAmps(f) {   // target level of each harmonic, every 32 samples
+    const P = this.P, t = this.vt, sl = P.slope || 4.5, d0 = P.dec0 || 3.5, d1 = P.dec1 || 2.5;
+    const br = (P.bright || 8) * (0.5 + this.vE) * Math.exp(-t / (P.brightT || 0.08)), sh = P.shimmer || 1.5;
+    const K = Math.min(VK, Math.floor(0.45 * this.sr / f)), ref = this.envDb(f);
+    for (let k = 1; k <= VK; k++) {
+      if (k > K) { this.vT[k] = 0; continue; }
+      // jawari flicker: each harmonic drifts towards a new random offset every 0.1 to 0.3 s
+      if (Math.random() < 0.004) this.vJT[k] = (Math.random() * 2 - 1) * Math.min(1, k / 4);
+      this.vJ[k] += (this.vJT[k] - this.vJ[k]) * 0.03;
+      const fk = k * f, hi = Math.min(1, Math.max(0, (fk - 800) / 2000));
+      const L = this.envDb(fk) - ref - sl * Math.log2(k) - (d0 + d1 * fk / 1000) * t + br * hi + sh * this.vJ[k];
+      this.vT[k] = this.vAmp * Math.pow(10, L / 20);
+    }
+  }
+  veena(f) {
+    const sr = this.sr, P = this.P;
+    if (this.held && this.gainT <= 0) this.held = false;
+    if (!this.held) this.vRel *= this.vRelK || (this.vRelK = Math.exp(-6.9078 / ((P.rel || 0.5) * sr)));
+    if ((this.n & 31) === 0) this.veenaAmps(f);
+    this.vt += 1 / sr;
+    this.vp += f / sr; if (this.vp >= 1) this.vp -= 1;
+    const p = TWO_PI * this.vp, s1 = Math.sin(p), c2 = 2 * Math.cos(p), A = this.vA, T = this.vT;
+    let sm2 = 0, sm1 = s1, y = 0;
+    A[1] += (T[1] - A[1]) * 0.05; y = A[1] * s1;
+    for (let k = 2; k <= VK; k++) {
+      const sk = c2 * sm1 - sm2; sm2 = sm1; sm1 = sk;
+      A[k] += (T[k] - A[k]) * 0.05; y += A[k] * sk;
+    }
+    // the stroke: a burst of noise around 2.5 kHz, gone in about 10 ms
+    if (this.vNz > 1e-4) {
+      const nz = Math.random() * 2 - 1, F = 2 * Math.sin(Math.PI * 2500 / sr);
+      this.nlo += F * this.nbd; const hp = nz - this.nlo - 0.5 * this.nbd; this.nbd += F * hp;
+      y += this.nbd * this.vNz * (P.noise || 0.15) * this.vAmp; this.vNz *= Math.exp(-1 / (0.008 * sr));
+    }
+    return y * this.vRel * Math.min(1, this.vt / 0.002) * (P.out || 1);
+  }
+  // With P.auto (the "auto" cello and violin) the touch starts a bow stroke at the level of the touch, and the note then
+  // fades on its own by P.auto dB a second, like a plucked note. Pressure after the touch is ignored, so the pen is
+  // free to draw delicate curves. Lifting the pen ends the note as usual.
+  strike(gain) { this.aG = gain; this.at = 0; this.aHeld = gain > 0; }
   bowed(f) {
     const K = this.K;
-    this.gain += (this.gainT - this.gain) * (this.gainT > this.gain ? K.kA : K.kR);
+    let gT = this.gainT;
+    if (this.P.auto) {
+      if (gT <= 0) this.aHeld = false;
+      gT = this.aHeld ? this.aG * Math.exp(-this.P.auto * 0.1151 * this.at) : 0;   // 0.1151 = ln(10) / 20
+      this.at += 1 / this.sr;
+    }
+    this.gain += (gT - this.gain) * (gT > this.gain ? K.kA : K.kR);
     const e = Math.min(1, Math.max(0, this.gain / 1.72));
     // bow speed and bow force both follow pressure, with a little hand unsteadiness
     this.flut += ((Math.random() * 2 - 1) - this.flut) * 0.002;
@@ -388,7 +515,17 @@ class Voice {
     const e = Math.min(1, Math.max(0, this.gain / 1.72));
     // slow pitch wander of a few cents and per-cycle jitter, as in a real voice
     this.flut2 += ((Math.random() * 2 - 1) - this.flut2) * 0.0004;
-    this.vph += f * this.jit * (1 + 0.15 * this.flut2) / sr;
+    // Natural vibrato (P.vib cents at P.vibRate Hz). It grows in over about half a second once the pitch is held steady,
+    // and fades within a tenth of a second when the pen glides, so it never fights a drawn meend.
+    let vib = 1;
+    if (P.vib) {
+      this.vMove += (Math.abs(this.tgtLogF - this.vLast) * sr - this.vMove) * 0.0002; this.vLast = this.tgtLogF;
+      const steady = this.vMove < 0.05 && this.gainT > 0;   // under about 90 cents a second
+      this.vAmt += ((steady ? 1 : 0) - this.vAmt) * (steady ? 1 / (0.6 * sr) : 1 / (0.08 * sr));
+      this.vibPh += (P.vibRate || 5.8) * (1 + 0.1 * this.flut2) / sr; if (this.vibPh >= 1) this.vibPh -= 1;
+      vib = Math.pow(2, P.vib / 1200 * this.vAmt * Math.sin(TWO_PI * this.vibPh));
+    }
+    this.vph += f * this.jit * (1 + (P.wander || 0.15) * this.flut2) * vib / sr;
     if (this.vph >= 1) { this.vph -= 1; this.jit = 1 + (P.jit || 0.003) * (Math.random() * 2 - 1); this.shim = 1 + (P.shim || 0.05) * (Math.random() * 2 - 1); }
     // Rosenberg glottal pulse. Louder singing closes the glottis faster, which brightens the tone.
     const oq = (P.oq0 || 0.72) - (P.oqE || 0.27) * Math.min(1, e), tn = P.tn || 0.32, Tp = (1 - tn) * oq, Tn = tn * oq, ph = this.vph;
@@ -401,31 +538,52 @@ class Voice {
     // flow adds some of the glottal flow itself, which strengthens the fundamental (a warmer, sweeter tone)
     let y = (src + (P.flow || 0) * (gl - 0.5 * oq) + asp) * Math.pow(e, 0.9);
     for (let k = 0; k < 5; k++) y = this.form[k].tick(y);
+    // breath above the vowel (P.air), high-passed twice so it adds air above about 4 kHz without colouring the vowel
+    if (P.air) {
+      const nz = Math.random() * 2 - 1;
+      this.ah1 = 0.6 * (this.ah1 + nz - this.ax1); this.ax1 = nz; this.ah2 = 0.6 * (this.ah2 + this.ah1 - this.ax2); this.ax2 = this.ah1;
+      y += this.ah2 * P.air * (0.3 + gl) * Math.pow(e, 0.9);
+    }
+    // a singer's vibrato also swells the level a little in step with the pitch (P.trem, a fraction)
+    if (P.trem) y *= 1 + P.trem * this.vAmt * Math.sin(TWO_PI * this.vibPh);
     for (let k = 0; k < this.body.length; k++) y = this.body[k].tick(y);
     // lvl evens out loudness across the range (measured offline), relative to 262 Hz
     return y * (P.out || 1) * (P.lvl ? Math.pow(262 / f, P.lvl) : 1);
   }
+  // Bansuri. Additive harmonics whose rolloff follows measurements of a classical bansuri recording: about 8 dB per
+  // harmonic in the lower register, steepening to about 15 dB an octave higher, so low notes are warm and high notes pure.
+  // A firmer breath (more pressure) adds a little brightness. The pitch drifts by a few cents and the level a little,
+  // as a player's breath and fingers do, and band-limited breath noise sits around the lowest harmonics.
   flute(f) {
-    const sr = this.sr, K = this.K;
+    const sr = this.sr, K = this.K, P = this.P;
     this.fg += (this.gainT - this.fg) * (this.gainT > this.fg ? K.fA : K.fR);
-    const g = this.fg;
-    this.ph += f / sr; if (this.ph >= 1) this.ph -= 1;
-    const p = TWO_PI * this.ph;
-    const tone = Math.sin(p) + (0.12 + 0.22 * g) * Math.sin(2 * p) + (0.05 + 0.12 * g) * Math.sin(3 * p) + 0.04 * g * Math.sin(4 * p);
+    const g = this.fg, e = Math.min(1, g / 1.72);
+    this.fdr += ((Math.random() * 2 - 1) - this.fdr) * 0.00015;
+    this.fdr2 += ((Math.random() * 2 - 1) - this.fdr2) * 0.0003;
+    this.ph += f * (1 + 0.7 * this.fdr * (P.drift || 1)) / sr; if (this.ph >= 1) this.ph -= 1;
+    if ((this.n & 63) === 0) {   // harmonic levels, retuned every 64 samples
+      const slope = Math.min(20, Math.max(5, (P.slope0 || 8) + (P.slopeO || 7) * Math.log2(f / 260) - 5 * (e - 0.5)));
+      for (let k = 1; k < 8; k++) this.fa[k] = Math.pow(10, -slope * k / 20) * (k * f < sr * 0.45 ? 1 : 0);
+    }
+    // sin(k p) for k = 1..8 by the Chebyshev recurrence
+    const p = TWO_PI * this.ph, s1 = Math.sin(p), c2 = 2 * Math.cos(p);
+    let sm2 = 0, sm1 = s1, tone = s1;
+    for (let k = 1; k < 8; k++) { const sk = c2 * sm1 - sm2; tone += this.fa[k] * sk; sm2 = sm1; sm1 = sk; }
     const nz = Math.random() * 2 - 1;
     // breath noise, focused around the first two harmonics by state-variable band-pass filters
     const F1 = 2 * Math.sin(Math.PI * Math.min(f, sr / 7) / sr), F2 = 2 * Math.sin(Math.PI * Math.min(2 * f, sr / 7) / sr), q = 0.1;
     this.lo1 += F1 * this.bd1; const hi1 = nz - this.lo1 - q * this.bd1; this.bd1 += F1 * hi1;
     this.lo2 += F2 * this.bd2; const hi2 = nz - this.lo2 - q * this.bd2; this.bd2 += F2 * hi2;
     this.chiff *= 0.9993;
-    const breath = (this.bd1 * 0.12 + this.bd2 * 0.06) * (0.35 + this.chiff) + nz * 0.025 * (0.5 + this.chiff);
-    return g * (tone * 0.42 + breath) * (0.5 + 0.25 * this.chiff);
+    const breath = ((this.bd1 * 0.16 + this.bd2 * 0.06) * (0.35 + this.chiff) + nz * 0.02 * (0.5 + this.chiff)) * (P.breath || 1);
+    return g * (tone * 0.42 * (1 + 0.25 * this.fdr2) + breath) * (0.5 + 0.25 * this.chiff) * (P.out || 1);
   }
   tick(glideK) {
     this.logF += (this.tgtLogF - this.logF) * glideK;
     const f = Math.exp(this.logF), n = this.n++;
     let y;
     if (this.mode === 0) { if ((n & 3) === 0) this.bow.setF(f); y = this.bowed(f); }
+    else if (this.mode === 3) y = this.veena(f);
     else if (this.mode === 2) {
       // Singers raise the first formant to stay above a high note. Retuned every 64 samples.
       if ((n & 63) === 0 && this.P.formants) {
@@ -480,6 +638,8 @@ class MelodyProc extends AudioWorkletProcessor {
       case 'down':
         a.logF = a.tgtLogF; a.bow.setF(Math.exp(a.logF));
         if (this.mode === 1) a.chiff = 1;
+        if (this.mode === 3) a.pluck(a.gainT);
+        if (this.mode === 0) a.strike(a.gainT);
         break;
       case 'echo': this.echo(); break;
       case 'up': a.gainT = 0; break;
@@ -488,6 +648,8 @@ class MelodyProc extends AudioWorkletProcessor {
         // so a held cello note can sound under a sung line.
         this.mode = m.mode; this.P = m.preset || {};
         for (const v of this.pool) if (v === this.active || !v.on) v.setPreset(this.mode, this.P);
+        if (this.mode === 3 && a.gainT > 0) a.pluck(a.gainT);   // switched to the veena during a held note, so pluck it
+        if (this.mode === 0 && a.gainT > 0 && !a.aHeld) a.strike(a.gainT);   // or to an auto string, so start its stroke
         break;
       case 'trail': this.trail = m.trail; break;   // seconds, or 0 to hold until released
       case 'release': {   // m.time in seconds, default 0.8
@@ -622,36 +784,57 @@ const THAATS = {
 };
 const C_MIN = -790, C_MAX = 1990;   // horizontal range in cents relative to madhya Sa (open Ma is about -700)
 const S_MIN = C_MIN / 100, S_MAX = C_MAX / 100;
-const FADE_MS = 14000, BAND_HALF = 15;   // half-height of the baseline band in px. Inside it the pitch does not bend.
+const BAND_HALF = 15;   // half-height of the baseline band in px. Inside it the pitch does not bend.
 // Tone presets.
 // Bowed strings: pole = string damping (higher is darker), beta = bow position as a fraction of the string,
 // body = the instrument body as filters [type, Hz, Q, dB]. Voices: oq0 and oqE set how open the glottis is and how much
 // that changes with pressure, tn is the closing share of the open phase (smaller is brighter), asp is the breathiness,
 // jit and shim are cycle-to-cycle pitch and level variation, flow mixes in the glottal flow for a stronger fundamental,
 // body adds brightness filters, and formants names a set in AA_FORMANTS.
+// The order here is the order of the Tone menu and of the number keys.
 const TONES = {
-  cello:  { label: 'Cello', mode: 0, oct: 0, preset: { pole: 0.7, beta: 0.11, out: 0.65,
-            body: [['hp', 55, 0.7, 0], ['peak', 110, 2.5, 5], ['peak', 200, 4, 6], ['peak', 400, 3, 4], ['peak', 900, 1.5, -3], ['peak', 1900, 1.2, 5], ['hs', 4000, 0.7, -9]] } },
-  violin: { label: 'Violin', mode: 0, oct: 1, preset: { pole: 0.62, beta: 0.127, out: 0.8,
-            body: [['hp', 190, 0.7, 0], ['peak', 280, 3, 6], ['peak', 470, 5, 5], ['peak', 560, 5, 4], ['peak', 1300, 1.5, -4], ['peak', 2700, 1.3, 7], ['hs', 5500, 0.7, -9]] } },
   voice:  { label: 'Voice (male)', mode: 2, oct: 0, preset: { out: 0.28, oq0: 0.72, oqE: 0.27, asp: 1 }, formants: 'male' },
+  // Female voice matched to a film singer's held "aa": formants near 1000, 1560, 3300, 4250 Hz with wide bandwidths,
+  // a natural vibrato (vib cents at vibRate Hz, with a small level swing trem) that comes in on held notes and leaves
+  // during glides, a slow pitch wander, and a little breath above 4 kHz (air).
   voiceF: { label: 'Voice (female)', mode: 2, oct: 1, formants: 'female',
-            preset: { out: 0.14, lvl: 0.6, oq0: 0.8, oqE: 0.2, tn: 0.23, asp: 1.2, jit: 0.0012, shim: 0.02, flow: 1.8,
-                      body: [['hp', 160, 0.6, 0], ['hs', 2200, 0.7, 10], ['peak', 3050, 1.2, 5], ['hs', 5500, 0.7, -10]] } },
-  flute:  { label: 'Flute', mode: 1, oct: 1, preset: {} },
+            preset: { out: 0.22, lvl: 0.6, oq0: 0.8, oqE: 0.2, tn: 0.23, asp: 1.2, air: 0.03, jit: 0.003, shim: 0.04, flow: 1.8,
+                      vib: 30, vibRate: 6, trem: 0.08, wander: 0.5,
+                      body: [['hp', 160, 0.6, 0], ['hs', 2200, 0.7, 6], ['peak', 3300, 1.2, 6], ['peak', 4200, 1.5, 5], ['hs', 4500, 0.7, 6]] } },
+  flute:  { label: 'Flute', mode: 1, oct: 1, preset: { out: 1.6 } },   // out lifts it to the loudness of the voices
+  // Rudra veena, additive (see Voice.veena). env is the measured spectral envelope [Hz, dB], formant the resonance
+  // [Hz, dB, width in octaves], slope the loss per doubling of harmonic number (dB), dec0 and dec1 the decay in dB/s
+  // (dec0 + dec1 per kHz of the partial), bright and brightT the extra brightness of the pluck and how fast it settles,
+  // shimmer the jawari flicker (dB), noise the stroke, rel the damping time when the pen lifts (s).
+  veena:  { label: 'Rudra veena', mode: 3, oct: 0, preset: {
+            env: [[80, -2.4], [120, -1.2], [170, -0.2], [240, -0.3], [340, -1.6], [480, -3.6], [680, -5.4], [960, -5.9], [1350, -3.5],
+                  [1600, -0.9], [1800, 0], [2050, -1.6], [2400, -3.6], [2900, -4.5], [3500, -7], [4300, -11], [5200, -16], [8000, -30]],
+            formant: [1800, 7, 0.12], slope: 4.5, dec0: 3.5, dec1: 0.8, bright: 8, brightT: 0.08, shimmer: 1.5, noise: 0.15,
+            amp: 0.12, out: 1, rel: 0.5 } },
+  violin: { label: 'Violin (pressure)', mode: 0, oct: 1, preset: { pole: 0.62, beta: 0.127, out: 0.8,
+            body: [['hp', 190, 0.7, 0], ['peak', 280, 3, 6], ['peak', 470, 5, 5], ['peak', 560, 5, 4], ['peak', 1300, 1.5, -4], ['peak', 2700, 1.3, 7], ['hs', 5500, 0.7, -9]] } },
+  // The "auto" strings: the touch starts the bow stroke and the note fades on its own (auto is the fade in dB a second).
+  violinA: { label: 'Violin (auto)', mode: 0, oct: 1, preset: { auto: 3.5, pole: 0.62, beta: 0.127, out: 0.8,
+            body: [['hp', 190, 0.7, 0], ['peak', 280, 3, 6], ['peak', 470, 5, 5], ['peak', 560, 5, 4], ['peak', 1300, 1.5, -4], ['peak', 2700, 1.3, 7], ['hs', 5500, 0.7, -9]] } },
+  cello:  { label: 'Cello (pressure)', mode: 0, oct: 0, preset: { pole: 0.7, beta: 0.11, out: 0.65,
+            body: [['hp', 55, 0.7, 0], ['peak', 110, 2.5, 5], ['peak', 200, 4, 6], ['peak', 400, 3, 4], ['peak', 900, 1.5, -3], ['peak', 1900, 1.2, 5], ['hs', 4000, 0.7, -9]] } },
+  celloA: { label: 'Cello (auto)', mode: 0, oct: 0, preset: { auto: 3, pole: 0.7, beta: 0.11, out: 0.65,
+            body: [['hp', 55, 0.7, 0], ['peak', 110, 2.5, 5], ['peak', 200, 4, 6], ['peak', 400, 3, 4], ['peak', 900, 1.5, -3], ['peak', 1900, 1.2, 5], ['hs', 4000, 0.7, -9]] } },
 };
 // Formants (Hz, bandwidth) of the sung vowel "aa". The female voice sings one octave above the board.
 const AA_FORMANTS = {
   male:   [[720, 70], [1150, 90], [2550, 140], [3400, 220], [4000, 300]],
-  female: [[1000, 120], [1560, 150], [3050, 160], [4000, 260], [5000, 340]],
+  female: [[1000, 260], [1560, 220], [3300, 250], [4250, 300], [5200, 400]],
 };
 const TWO_PI = Math.PI * 2;
 
 // First-visit settings. Later visits restore what the visitor last used.
 const DEFAULTS = { saPc:0, saOct:3, thaat:'Bilawal', tone:'voice', snap:false, geo:true, tuning:'shruti', theme:'dark', pullPx:24, trail:3,
-  tanOn:false, tanFirst:'Pa', tanVol:0.5, tanSpeed:1, vol:0.7, fade:true, recSpeed:1, recLoop:false, keepSa:false };
-let S = Object.assign({}, DEFAULTS);
-try { Object.assign(S, JSON.parse(localStorage.getItem('meendpad2') || '{}')); } catch (e) {}
+  tanOn:false, tanFirst:'Pa', tanOct:0, tanVol:0.5, tanSpeed:1, vol:0.7, fadeT:14, recSpeed:1, recLoop:false, keepSa:false };
+let S = Object.assign({}, DEFAULTS), firstVisit = true;
+try { const t = localStorage.getItem('meendpad2'); if (t) { firstVisit = false; Object.assign(S, JSON.parse(t)); } } catch (e) {}
+// Trails used to be either fading (14 s) or kept. Now the fade time is a slider, and its far right keeps them.
+if (typeof S.fade === 'boolean') { S.fadeT = S.fade ? 14 : 15.5; delete S.fade; }
 if (!THAATS[S.thaat]) S.thaat = 'Bilawal';
 if (!TONES[S.tone]) S.tone = 'voice';
 const save = () => { try { localStorage.setItem('meendpad2', JSON.stringify(S)); } catch (e) {} };
@@ -673,10 +856,10 @@ const hueOf = c => (35 + (((c % 1200) + 1200) % 1200) / 1200 * 360) % 360;
 const PALETTES = {
   dark:  { bg: '#17130f', board: ['#2f241c', '#271e17'], edge: '#3d3229', grain: '#d8b48a', grainA: 0.05, ink: '236,226,212',
            band: '255,238,210', nut: '#e8dcc4', shine: 'rgba(255,240,210,.35)', scrim: 'rgba(14,11,8,.55)', accent: '#d9a441',
-           dL: 0, sat: 80, good: '#8fd18a', warn: '#e8c46a', mute: '#a29482' },
-  light: { bg: '#e9e3d8', board: ['#e6d4b2', '#dcc6a0'], edge: '#b9a17e', grain: '#6b4a2b', grainA: 0.08, ink: '40,30,20',
-           band: '70,40,10', nut: '#3b2f25', shine: 'rgba(255,255,255,.5)', scrim: 'rgba(240,234,224,.72)', accent: '#9a6510',
-           dL: -28, sat: 72, good: '#2f8a3a', warn: '#a7790e', mute: '#6c5e4f' },
+           dL: 0, sat: 80, fretA: 0.6, good: '#8fd18a', warn: '#e8c46a', mute: '#a29482' },
+  light: { bg: '#d5dde6', board: ['#fdfaf0', '#f6efda'], edge: '#a9b6c4', grain: '#8c7a4c', grainA: 0.045, ink: '28,40,52',
+           band: '61,96,137', nut: '#1c2834', shine: 'rgba(255,255,255,.55)', scrim: 'rgba(234,239,244,.72)', accent: '#3d6089',
+           dL: -24, sat: 78, fretA: 0.9, good: '#2f7a3a', warn: '#a7790e', mute: '#55636f' },
 };
 let PAL = PALETTES.dark;
 const ink = a => `rgba(${PAL.ink},${a})`;
@@ -739,8 +922,13 @@ function makeIR(ctx, dur) {
   }
   return ir;
 }
-async function initAudio() {
-  if (actx) { if (actx.state !== 'running') actx.resume(); return; }
+// Every caller gets the same start-up promise, so a second call (Video pressed just after Start) waits for the engine.
+let audioInit = null;
+function initAudio() {
+  if (actx && actx.state !== 'running') actx.resume();
+  return audioInit || (audioInit = startAudio());
+}
+async function startAudio() {
   setStatus('audio starting');
   try {
     actx = new AudioContext({ latencyHint: 'interactive' });
@@ -773,6 +961,8 @@ async function initAudio() {
   actx.onstatechange = showAudioState;
   showAudioState();
   applyAudio();
+  // The first touch on the board starts the audio. If that note is still held, it sounds now instead of staying silent.
+  if (stroke && live) send({ type: 'down', f: freqOf(live.c), gain: stroke.pen ? pressureGain(livePressure) : 0.86, glide: glideT(), vel: 0.9 });
 }
 function showAudioState() {
   if (!actx || !audioReady) return;
@@ -794,7 +984,7 @@ function applyAudio() {
   if (sentTone !== S.tone) { sentTone = S.tone; send({ type: 'mode', mode: T.mode, preset }); }   // only on a real change
   send({ type: 'trail', trail: trailHold() ? 0 : S.trail });
   const first = { Pa: 0.75, Ma: 2 / 3, Ni: 15 / 16 }[S.tanFirst];
-  tanpura.port.postMessage({ sa: saHz(), first, on: S.tanOn, speed: 1 / S.tanSpeed });
+  tanpura.port.postMessage({ sa: saHz() * Math.pow(2, S.tanOct || 0), first, on: S.tanOn, speed: 1 / S.tanSpeed });
 }
 
 // ---------- geometry ----------
@@ -819,19 +1009,45 @@ const semiOfD = d => S.geo ? -12 * Math.log2(1 - Math.min(d / vA(), 0.995)) : d 
 // The pull reaches as many semitones as fit between the band and the board's edge.
 const meendMax = () => clamp(semiOfD(box.h / 2 - BAND_HALF - 2), 1, 48);
 
+// Places the board, the band and the label margins in a W x H area, with the band near the height `band`.
+// Short areas (a phone held sideways) get tighter label margins, and narrow ones a thinner side margin.
+function boardLayout(W, H, band) {
+  const compact = H < 520;
+  const topM = compact ? 40 : 54, botM = compact ? 34 : 50, side = W < 640 ? 12 : 20;
+  const bandY = clamp(band, topM + 40, Math.max(topM + 40, H - botM - 40));
+  const half = Math.max(30, Math.min(bandY - topM, H - botM - bandY));
+  return { compact, bandY, box: { x: side, y: bandY - half, w: W - 2 * side, h: 2 * half } };
+}
 function layout() {
   rect = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
   W = rect.width; H = rect.height;
   for (const c of [cv, bg]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
   // In fullscreen the band sits at the screen's vertical centre, which is the tablet's centre when it is mapped to the monitor.
-  const band = document.fullscreenElement ? screen.height / 2 - rect.top : H / 2;
-  // Short screens (a phone held sideways) get tighter label margins, and narrow ones a thinner side margin.
-  compact = H < 520;
-  const topM = compact ? 40 : 54, botM = compact ? 34 : 50, side = W < 640 ? 12 : 20;
-  bandY = clamp(band, topM + 40, Math.max(topM + 40, H - botM - 40));
-  const half = Math.max(30, Math.min(bandY - topM, H - botM - bandY));
-  box = { x: side, y: bandY - half, w: W - 2 * side, h: 2 * half };
+  ({ compact, bandY, box } = boardLayout(W, H, document.fullscreenElement ? screen.height / 2 - rect.top : H / 2));
   drawBg();
+}
+
+// Views. The board is drawn on the screen, and during a video export also into a fixed landscape frame of its own,
+// so the video does not change when the phone turns or the settings open. The geometry above reads the globals
+// W, H, dpr, box, bandY and compact, which normally describe the screen. withView swaps in another view's values
+// for the length of one drawing call. Each view counts its layouts (gen), so cached point positions know when to update.
+const scrView = { key: 0, gen: 0 };
+let curView = scrView;
+function withView(v, fn) {
+  const saved = { W, H, dpr, box, bandY, compact }, prev = curView;
+  ({ W, H, dpr, box, bandY, compact } = v); curView = v;
+  try { fn(); } finally { ({ W, H, dpr, box, bandY, compact } = saved); curView = prev; }
+}
+// Screen position of a trail point or echo marker, which keep board coordinates (xc, b, w). Sets PX and PY.
+let PX = 0, PY = 0;
+function proj(o) {
+  if (curView.key === 0) {
+    if (o.sG !== scrView.gen) { const q = screenOf(o.xc, o.b, o.w); o.sX = q.x; o.sY = q.y; o.sG = scrView.gen; }
+    PX = o.sX; PY = o.sY;
+  } else {
+    if (o.vG !== curView.gen) { const q = screenOf(o.xc, o.b, o.w); o.vX = q.x; o.vY = q.y; o.vG = curView.gen; }
+    PX = o.vX; PY = o.vY;
+  }
 }
 
 function uiFont(weight, size) {
@@ -849,8 +1065,9 @@ function drawSwara(c2, pc, oct, x, y, color, size) {
   if (oct > 0) { c2.beginPath(); c2.arc(x, y - size - (pc === 6 ? 9 : 4), 1.8, 0, TWO_PI); c2.fill(); }
 }
 
-function drawBg() {
-  const c2 = bgx; c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+function drawBg(c2 = bgx) {
+  curView.gen++;
+  c2.setTransform(dpr, 0, 0, dpr, 0, 0);
   c2.fillStyle = PAL.bg; c2.fillRect(0, 0, W, H);
   const grd = c2.createLinearGradient(0, box.y, 0, box.y + box.h);
   grd.addColorStop(0, PAL.board[0]); grd.addColorStop(0.5, PAL.board[1]); grd.addColorStop(1, PAL.board[0]);
@@ -904,28 +1121,21 @@ function drawBg() {
   frets.forEach((f, i) => {
     const x = fx[i], strong = f.pc === 0 || f.pc === 7;
     const gap = Math.min(i > 0 ? x - fx[i - 1] : 99, i < fx.length - 1 ? fx[i + 1] - x : 99);
-    if (f.open) {
-      c2.fillStyle = PAL.nut; c2.fillRect(x - 3, box.y + 4, 6, box.h - 8);
-    } else {
-      c2.strokeStyle = colOf(f.c, 62, 0.6); c2.lineWidth = strong ? 5 : 3;
-      c2.beginPath(); c2.moveTo(x, box.y + 10); c2.lineTo(x, box.y + box.h - 10); c2.stroke();
-      c2.strokeStyle = PAL.shine; c2.lineWidth = 1;
-      c2.beginPath(); c2.moveTo(x - 0.5, box.y + 10); c2.lineTo(x - 0.5, box.y + box.h - 10); c2.stroke();
-    }
+    // every fret has the same width, Sa and Pa a little thicker. The open string is coloured as the mandra Ma it sounds.
+    c2.strokeStyle = colOf(f.c, 62, PAL.fretA); c2.lineWidth = strong ? 4 : 3;
+    c2.beginPath(); c2.moveTo(x, box.y + 10); c2.lineTo(x, box.y + box.h - 10); c2.stroke();
+    c2.strokeStyle = PAL.shine; c2.lineWidth = 1;
+    c2.beginPath(); c2.moveTo(x - 0.5, box.y + 10); c2.lineTo(x - 0.5, box.y + box.h - 10); c2.stroke();
     // where frets crowd together (high frets on a narrow screen) only Sa, Pa and the open string keep their labels
     if (gap < 14 && !strong && !f.open) return;
     const size = clamp(Math.round(gap * 0.42), 10, 16) + (strong && gap > 34 ? 1 : 0);
     drawSwara(c2, f.pc, f.oct, x, box.y - 16, colOf(f.c, 70), size);
-    // Western name below, plus how far this shruti sits from equal temperament
-    const et = Math.round(f.c / 100), dev = Math.round(f.c - et * 100);
+    // Western name below
+    const et = Math.round(f.c / 100);
     c2.font = `${gap < 26 ? 9 : 11}px ${numFont}`; c2.textAlign = 'center'; c2.textBaseline = 'alphabetic';
     c2.fillStyle = ink(.6);
     c2.fillText(NOTE[(((saMidi() + et) % 12) + 12) % 12], x, box.y + box.h + 16);
-    if (dev !== 0 && gap >= 24) {
-      c2.font = `9px ${numFont}`; c2.fillStyle = ink(.4);
-      c2.fillText((dev > 0 ? '+' : '−') + Math.abs(dev), x, box.y + box.h + 29);
-    }
-    if (f.open && !compact) { c2.font = `9px ${numFont}`; c2.fillStyle = ink(.4); c2.fillText('open', x, box.y + box.h + 40); }
+    if (f.open && !compact) { c2.font = `9px ${numFont}`; c2.fillStyle = ink(.4); c2.fillText('open', x, box.y + box.h + 29); }
   });
 }
 
@@ -943,7 +1153,7 @@ function echo() {
   }
   recPush('e');
   send({ type: 'echo' });
-  echoes.push({ x: live.x, y: live.y, c: live.c, t: performance.now(), T: trailHold() ? Infinity : S.trail * 1000 });
+  echoes.push({ xc: live.xc, b: live.bend, w: live.w, c: live.c, t: performance.now(), T: trailHold() ? Infinity : S.trail * 1000 });
   stroke.done = true; stroke = null; live = null; livePressure = 0;
 }
 // Pen pressure moves the level around the slider's base volume (about 1.0 at half pressure).
@@ -1019,9 +1229,12 @@ cv.addEventListener('pointermove', e => {
   send({ type: 'ctl', f: freqOf(info.c), gain: gainOf(e, p), glide: glideT() });
 });
 // Stroke steps shared by the pen and by the replay of a recording.
+// Trail points keep board coordinates (xc, b, w), so they can be drawn on any view and stay in place when the screen turns.
+const trailPt = (info, p) => ({ xc: info.xc, b: info.bend, w: info.w, p, c: info.c, t: performance.now(),
+                                 sG: scrView.gen, sX: info.x, sY: info.y, vG: -1, vX: 0, vY: 0 });
 function strokeDown(x, y, info, p, pen, id) {
-  stroke = { id, x0: x, y0: y, pts: [], fret: info.fret, buttons: 0, pen };
-  stroke.pts.push({ x, y, p, c: info.c, t: performance.now() });
+  stroke = { id, pts: [], fret: info.fret, buttons: 0, pen };
+  stroke.pts.push(stroke.first = trailPt(info, p));
   strokes.push(stroke);
   live = info; livePressure = p;
   send({ type: 'down', f: freqOf(info.c), gain: pen ? pressureGain(p) : 0.86, glide: glideT(), vel: 0.9 });
@@ -1029,7 +1242,7 @@ function strokeDown(x, y, info, p, pen, id) {
 }
 function strokePoint(info, p) {
   stroke.fret = info.fret;
-  stroke.pts.push({ x: info.x, y: info.y, p, c: info.c, t: performance.now() });
+  stroke.pts.push(trailPt(info, p));
   live = info; livePressure = p;
   return info;
 }
@@ -1057,19 +1270,38 @@ function clearTrails() {
 }
 
 // ---------- render loop ----------
+const fadeMs = () => S.fadeT * 1000;
+const keepTrails = () => S.fadeT > 15;
 function frame() {
-  const now = performance.now();
-  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (S.fade) {
-    for (const s of strokes) if (s.pts.length > 1 && now - s.pts[0].t > FADE_MS) {
-      let k = 0; while (k < s.pts.length - 1 && now - s.pts[k].t > FADE_MS) k++; s.pts = s.pts.slice(k);
+  const now = performance.now(), FADE = fadeMs();
+  if (!keepTrails()) {
+    for (const s of strokes) if (s.pts.length > 1 && now - s.pts[0].t > FADE) {
+      let k = 0; while (k < s.pts.length - 1 && now - s.pts[k].t > FADE) k++; s.pts = s.pts.slice(k);
     }
-    strokes = strokes.filter(s => !s.done || (s.pts.length && now - s.pts[s.pts.length - 1].t < FADE_MS));
+    strokes = strokes.filter(s => !s.done || (s.pts.length && now - s.pts[s.pts.length - 1].t < FADE));
   } else {
     let total = 0; for (const s of strokes) total += s.pts.length;
     while (total > 40000 && strokes.length > 1) total -= strokes.shift().pts.length;
   }
-  const ref = live || (hover ? evalPitch(hover.x, hover.y, null) : null);
+  echoes = echoes.filter(m => now - m.t < m.T && !(m.rel && now - m.rel > 800));
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawBoard(g, now, true);
+  if (exporting && exporting.view) {
+    const v = exporting.view;
+    withView(v, () => {
+      v.g.setTransform(1, 0, 0, 1, 0, 0); v.g.drawImage(v.bg, 0, 0); v.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBoard(v.g, now, false);
+    });
+  }
+  updateReadout();
+  updateRecButtons();
+  requestAnimationFrame(frame);
+}
+// Everything that moves: the sounding fret, trails, echo markers, the pen ring and the recording overlay.
+// onScreen adds what belongs only to the screen (the hover highlight and the pen cursor).
+function drawBoard(g, now, onScreen) {
+  const FADE = fadeMs(), keep = keepTrails();
+  const ref = live || (onScreen && hover ? evalPitch(hover.x, hover.y, null) : null);
   // highlight the fret that is sounding, or would sound
   if (ref && ref.fret && !ref.fret.open) {
     const x = xOf(ref.fret.c);
@@ -1080,38 +1312,40 @@ function frame() {
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (const s of strokes) {
     const P = s.pts;
+    if (!P.length) continue;
+    proj(P[0]); let ax = PX, ay = PY;
     for (let i = 1; i < P.length; i++) {
       const a = P[i - 1], b = P[i];
-      const al = S.fade ? clamp(1 - (now - b.t) / FADE_MS, 0, 1) : 1;
-      if (al <= 0) continue;
-      g.strokeStyle = colOf(b.c, 62, al); g.lineWidth = 1.5 + (a.p + b.p) * 5;
-      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      proj(b);
+      const al = keep ? 1 : clamp(1 - (now - b.t) / FADE, 0, 1);
+      if (al > 0) {
+        g.strokeStyle = colOf(b.c, 62, al); g.lineWidth = 1.5 + (a.p + b.p) * 5;
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(PX, PY); g.stroke();
+      }
+      ax = PX; ay = PY;
     }
-    if (P.length && P[0].x === s.x0) {
-      const al = S.fade ? clamp(1 - (now - P[0].t) / FADE_MS, 0, 1) : 1;
-      if (al > 0) { g.fillStyle = ink(0.7 * al); g.beginPath(); g.arc(s.x0, s.y0, 3.5, 0, TWO_PI); g.fill(); }
+    if (P[0] === s.first) {   // a dot where the stroke began, while that part of the trail is still there
+      const al = keep ? 1 : clamp(1 - (now - P[0].t) / FADE, 0, 1);
+      if (al > 0) { proj(P[0]); g.fillStyle = ink(0.7 * al); g.beginPath(); g.arc(PX, PY, 3.5, 0, TWO_PI); g.fill(); }
     }
   }
   // echo markers: a ring in the echoed note's colour that shrinks and fades with the voice it marks
-  echoes = echoes.filter(m => now - m.t < m.T && !(m.rel && now - m.rel > 800));
   for (const m of echoes) {
     const k = (now - m.t) / m.T, a = (1 - k) * (m.rel ? 1 - (now - m.rel) / 800 : 1);
+    proj(m);
     g.lineWidth = 2.5; g.strokeStyle = colOf(m.c, 62, 0.9 * a);
     if (m.T === Infinity) g.setLineDash([5, 4]);   // held echoes are dashed
-    g.beginPath(); g.arc(m.x, m.y, 9 + 9 * a, 0, TWO_PI); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(PX, PY, 9 + 9 * a, 0, TWO_PI); g.stroke(); g.setLineDash([]);
   }
   // the held fret's meend ticks brighten in place
   if (live && live.fret) fretTicks(g, live.fret, 0.9);
   // Pen cursor. The browser shows no pointer for a hovering pen here, so draw a ring at the tip.
-  if (hover && hover.type === 'pen') {
+  if (onScreen && hover && hover.type === 'pen') {
     g.lineWidth = 1.5; g.strokeStyle = ink(stroke ? 0.5 : 0.85);
     g.beginPath(); g.arc(hover.x, hover.y, 7, 0, TWO_PI); g.stroke();
     g.fillStyle = ink(0.9); g.beginPath(); g.arc(hover.x, hover.y, 1.6, 0, TWO_PI); g.fill();
   }
-  if (replay || rec) drawRecOverlay(now);
-  updateReadout();
-  updateRecButtons();
-  requestAnimationFrame(frame);
+  if (replay || rec) drawRecOverlay(g, now);
 }
 // Static meend grid. Short ticks centred on each fret mark the heights of the swaras reachable from that fret,
 // higher swaras above the band and lower swaras below it, coloured like those swaras. The semitone scale is the same on every fret,
@@ -1148,7 +1382,7 @@ function updateReadout() {
 //   [t, "s", {setting: value}]   a setting changed while playing, such as the tone or the tanpura
 // t is in ms from the start, xc and b in cents (see boardOf), w from -1 to 1 and p (pressure) from 0 to 1.
 // The pitch is relative to Sa, so a recording can also be replayed in another Sa.
-const REC_KEYS = ['saPc', 'saOct', 'thaat', 'tone', 'snap', 'geo', 'tuning', 'pullPx', 'trail', 'tanOn', 'tanFirst', 'tanVol', 'tanSpeed', 'vol'];
+const REC_KEYS = ['saPc', 'saOct', 'thaat', 'tone', 'snap', 'geo', 'tuning', 'pullPx', 'trail', 'tanOn', 'tanFirst', 'tanOct', 'tanVol', 'tanSpeed', 'vol'];
 const recSettingsNow = () => { const o = {}; for (const k of REC_KEYS) o[k] = S[k]; return o; };
 let rec = null, take = null, replay = null, exporting = null;
 const rnd = (v, k) => Math.round(v * k) / k;
@@ -1223,7 +1457,7 @@ function applySettings(set) {
   if (!THAATS[S.thaat]) S.thaat = 'Bilawal';
   if (!TONES[S.tone]) S.tone = 'voice';
   for (const id of ['pullPx', 'tanVol', 'trail']) document.getElementById(id).value = S[id];
-  setVol(S.vol); save(); refresh();
+  paintTanVol(); setVol(S.vol); save(); refresh();
 }
 function playTake(onEnd) {
   if (!take || !take.events.length) return;
@@ -1231,7 +1465,7 @@ function playTake(onEnd) {
   if (replay) stopReplay();
   if (stroke) strokeUp();
   initAudio();
-  applySettings(take.settings);
+  applySettings(Object.assign({ tanOct: 0 }, take.settings));   // older recordings have no tanpura octave
   clearTrails();
   replay = { i: 0, t0: performance.now(), speed: S.recSpeed, pen: false, pend: null, onEnd };
   replay.timer = setInterval(replayTick, 8);
@@ -1277,7 +1511,7 @@ function finishReplay() {
   if (stroke) strokeUp();
   if (S.recLoop && !R.onEnd) {   // a short breath, then again from the top
     R.i = 0; R.t0 = performance.now() + 1200 / R.speed;
-    applySettings(take.settings);
+    applySettings(Object.assign({ tanOct: 0 }, take.settings));   // older recordings have no tanpura octave
     return;
   }
   clearInterval(R.timer); replay = null;
@@ -1300,7 +1534,7 @@ function readOvStyle() {
   ovStyle.rec = cs.getPropertyValue('--rec').trim() || ovStyle.rec;
   ovStyle.font = `600 13px ${cs.getPropertyValue('--font-num')}`;
 }
-function drawRecOverlay(now) {
+function drawRecOverlay(g, now) {
   let text, frac = null, col;
   if (rec) { text = '● REC ' + fmtT(now - rec.t0); col = ovStyle.rec; }
   else {
@@ -1317,8 +1551,9 @@ function drawRecOverlay(now) {
   }
   // the replayed pen tip
   if (replay && live) {
+    const q = screenOf(live.xc, live.bend, live.w);
     g.lineWidth = 1.5; g.strokeStyle = ink(0.8);
-    g.beginPath(); g.arc(live.x, live.y, 8, 0, TWO_PI); g.stroke();
+    g.beginPath(); g.arc(q.x, q.y, 8, 0, TWO_PI); g.stroke();
   }
 }
 const recBtn = document.getElementById('recBtn'), playBtn = document.getElementById('playBtn');
@@ -1371,15 +1606,30 @@ window.addEventListener('dragover', e => { e.preventDefault(); });
 window.addEventListener('drop', e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
 
 // Video export. The recording plays in real time while the board and the sound are captured together.
+// The video has a board of its own, always landscape at a fixed size, with the swara and note names above and below it.
+// Turning the phone, opening the settings or resizing the window changes only the screen, not the video.
+// Settings changed during the replay (the tone, the tanpura) are heard and seen in the video.
+// The board is laid out at 960 x 540 and drawn at 4/3 scale, so the file is 1280 x 720 with labels large enough for a phone.
+const VIDEO_W = 960, VIDEO_H = 540, VIDEO_SCALE = 4 / 3;
+function makeVideoView() {
+  const v = { key: 1, gen: 0, W: VIDEO_W, H: VIDEO_H, dpr: VIDEO_SCALE, cv: document.createElement('canvas'), bg: document.createElement('canvas') };
+  for (const c of [v.cv, v.bg]) { c.width = Math.round(VIDEO_W * VIDEO_SCALE); c.height = Math.round(VIDEO_H * VIDEO_SCALE); }
+  v.g = v.cv.getContext('2d'); v.bgx = v.bg.getContext('2d');
+  Object.assign(v, boardLayout(VIDEO_W, VIDEO_H, VIDEO_H / 2));
+  drawVideoBg(v);
+  return v;
+}
+function drawVideoBg(v) { withView(v, () => drawBg(v.bgx)); }
 async function exportVideo() {
   if (!take || exporting) return null;
-  if (!window.MediaRecorder || !cv.captureStream) { takeInfo.textContent = 'this browser cannot save video'; return null; }
+  const view = makeVideoView();
+  if (!window.MediaRecorder || !view.cv.captureStream) { takeInfo.textContent = 'this browser cannot save video'; return null; }
   await initAudio();
   if (!outNode) return null;
   if (actx.state !== 'running') await actx.resume();
   const dest = actx.createMediaStreamDestination();
   outNode.connect(dest);
-  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const stream = new MediaStream([...view.cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   // H.264 in MP4 plays almost everywhere (phones, WhatsApp), so it comes first where the browser can make it.
   const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,opus', 'video/mp4;codecs=avc1',
                  'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
@@ -1387,7 +1637,7 @@ async function exportVideo() {
   const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6, audioBitsPerSecond: 192000 });
   const chunks = [];
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-  exporting = { mr };
+  exporting = { mr, view };
   updateRecButtons(true);
   takeInfo.textContent = 'saving video. Let it play to the end';
   return new Promise(resolve => {
@@ -1414,22 +1664,26 @@ function seg(id, opts, key) {
     b.dataset.val = JSON.stringify(val); el.appendChild(b);
   }
 }
+// A dropdown for a setting that is rarely changed while playing.
+function sel(id, opts, key) {
+  const el = document.getElementById(id); el.innerHTML = '';
+  for (const [label, val] of opts) { const o = document.createElement('option'); o.textContent = label; o.value = JSON.stringify(val); el.appendChild(o); }
+  el.onchange = () => { S[key] = JSON.parse(el.value); save(); refresh(); el.blur(); };
+}
 function markSeg(id, val) {
-  for (const b of document.getElementById(id).children) b.classList.toggle('on', b.dataset.val === JSON.stringify(val));
+  const el = document.getElementById(id);
+  if (el.tagName === 'SELECT') { el.value = JSON.stringify(val); return; }
+  for (const b of el.children) b.classList.toggle('on', b.dataset.val === JSON.stringify(val));
 }
 seg('saNotes', NOTE.map((n, i) => [n, i]), 'saPc');
-seg('tone', Object.entries(TONES).map(([k, v]) => [v.label, k]), 'tone');
-[...document.getElementById('tone').children].forEach((b, i) => {
-  const kb = document.createElement('span'); kb.className = 'key'; kb.textContent = i + 1; b.appendChild(kb);
-  b.title = 'Key ' + (i + 1);
-});
+sel('tone', Object.entries(TONES).map(([k, v], i) => [(i + 1) + '  ' + v.label, k]), 'tone');   // the number is its key
 seg('snap', [['Snap', true], ['Free', false]], 'snap');
-seg('geo', [['Equal', false], ['Geometric', true]], 'geo');
-seg('tuning', [['Shruti', 'shruti'], ['Equal', 'equal']], 'tuning');
-seg('tanFirst', [['Pa', 'Pa'], ['Ma', 'Ma'], ['Ni', 'Ni']], 'tanFirst');
-seg('fade', [['Fade', true], ['Keep', false]], 'fade');
-seg('theme', [['Dark', 'dark'], ['Light', 'light']], 'theme');
-seg('recSpeed', [['½×', 0.5], ['¾×', 0.75], ['1×', 1]], 'recSpeed');
+sel('geo', [['Geometric', true], ['Equal', false]], 'geo');
+sel('tuning', [['Shruti', 'shruti'], ['Equal', 'equal']], 'tuning');
+sel('tanFirst', [['Pa', 'Pa'], ['Ma', 'Ma'], ['Ni', 'Ni']], 'tanFirst');
+sel('tanOct', [['octave −1', -1], ['same octave', 0], ['octave +1', 1]], 'tanOct');
+sel('theme', [['Dark', 'dark'], ['Light', 'light']], 'theme');
+sel('recSpeed', [['½×', 0.5], ['¾×', 0.75], ['1×', 1], ['1.5×', 1.5], ['2×', 2]], 'recSpeed');
 const thaatSel = document.getElementById('thaat');
 for (const k of Object.keys(THAATS)) { const o = document.createElement('option'); o.value = o.textContent = k; thaatSel.appendChild(o); }
 thaatSel.onchange = () => { S.thaat = thaatSel.value; save(); refresh(); thaatSel.blur(); };
@@ -1446,10 +1700,13 @@ function tanStep(dir) {
 }
 document.getElementById('tanSlow').onclick = () => tanStep(-1);
 document.getElementById('tanFast').onclick = () => tanStep(1);
-for (const id of ['pullPx', 'tanVol', 'trail']) {
+const tanVolEl = document.getElementById('tanVol');
+const paintTanVol = () => tanVolEl.style.setProperty('--p', (S.tanVol * 100).toFixed(1) + '%');
+for (const id of ['pullPx', 'tanVol', 'trail', 'fadeT']) {
   const el = document.getElementById(id); el.value = S[id];
-  el.oninput = () => { S[id] = parseFloat(el.value); save(); if (id === 'tanVol') { applyGains(); recSettings(); } else refresh(); };
+  el.oninput = () => { S[id] = parseFloat(el.value); save(); if (id === 'tanVol') { paintTanVol(); applyGains(); recSettings(); } else refresh(); };
 }
+paintTanVol();
 document.getElementById('clear').onclick = clearTrails;
 
 // base volume slider (drag, scroll, or arrow keys)
@@ -1471,8 +1728,15 @@ function toggleFs() {
 document.getElementById('fs').onclick = e => { toggleFs(); e.target.blur(); };
 // iPhones have no fullscreen for web pages, so the button is hidden there.
 if (!document.fullscreenEnabled) document.getElementById('fs').classList.add('hide');
-const help = document.getElementById('help');
-document.getElementById('helpBtn').onclick = () => { help.hidden = false; };
+// Help is its own card. The start card is short, and is shown only on a first visit or with a shared recording (?rec=).
+// On later visits the first touch on the board starts the audio.
+const help = document.getElementById('help'), startOv = document.getElementById('start');
+document.getElementById('helpBtn').onclick = e => { help.hidden = false; e.target.blur(); };
+document.getElementById('helpClose').onclick = () => { help.hidden = true; };
+help.addEventListener('pointerdown', e => { if (e.target === help) help.hidden = true; });   // a tap outside the card closes it
+const hasRecLink = new URLSearchParams(location.search).has('rec');
+if (firstVisit || hasRecLink) startOv.hidden = false;
+const started = () => { startOv.hidden = true; S.started = true; save(); };
 
 // Collapsible settings. On a first visit from a phone-sized screen they start collapsed, to leave room for the board.
 const bar = document.getElementById('bar'), barToggle = document.getElementById('barToggle');
@@ -1492,8 +1756,8 @@ window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') mar
 const echoBtn = document.getElementById('echoBtn');
 echoBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!replay) echo(); });
 echoBtn.addEventListener('contextmenu', e => e.preventDefault());
-document.getElementById('startBtn').onclick = () => { help.hidden = true; initAudio(); };
-document.getElementById('startPlayBtn').onclick = () => { help.hidden = true; initAudio(); playTake(); };
+document.getElementById('startBtn').onclick = () => { started(); initAudio(); };
+document.getElementById('startPlayBtn').onclick = () => { started(); initAudio(); playTake(); };
 const loopBtn = document.getElementById('loopBtn'), keepSaBtn = document.getElementById('keepSaBtn');
 loopBtn.onclick = () => { S.recLoop = !S.recLoop; save(); refresh(); loopBtn.blur(); };
 keepSaBtn.onclick = () => { S.keepSa = !S.keepSa; save(); refresh(); keepSaBtn.blur(); };
@@ -1503,7 +1767,8 @@ function refresh() {
     `${TONES[S.tone].label} · Sa ${NOTE[S.saPc]}${S.saOct} · ${S.thaat}${S.tanOn ? ' · tanpura on' : ''}`;
   markSeg('saNotes', S.saPc); markSeg('tone', S.tone); markSeg('snap', S.snap); markSeg('geo', S.geo);
   markSeg('theme', applyTheme()); readOvStyle();
-  markSeg('tuning', S.tuning); markSeg('tanFirst', S.tanFirst); markSeg('fade', S.fade);
+  markSeg('tuning', S.tuning); markSeg('tanFirst', S.tanFirst); markSeg('tanOct', S.tanOct || 0);
+  document.getElementById('fadeTVal').textContent = keepTrails() ? 'keep' : S.fadeT.toFixed(1) + ' s';
   thaatSel.value = S.thaat;
   document.getElementById('octVal').textContent = S.saOct;
   document.getElementById('saHz').textContent = saHz().toFixed(1) + ' Hz';
@@ -1523,6 +1788,7 @@ function refresh() {
     replay.speed = S.recSpeed; replay.t0 = now - el / replay.speed;
   }
   buildFrets(); if (W) drawBg();
+  if (exporting && exporting.view) drawVideoBg(exporting.view);
   applyAudio();
   recSettings();
 }
@@ -1534,12 +1800,12 @@ window.addEventListener('keydown', e => {
     return;
   }
   const k = e.key.toLowerCase();
-  // number keys 1 to 5 (top row or keypad) pick the tones in toolbar order
+  // number keys 1 to 8 (top row or keypad) pick the tones in menu order
   const dig = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), toneKey = dig ? Object.keys(TONES)[+dig[1] - 1] : null;
   const mine = e.code === 'Space' || k === 'x' || k === 't' || k === 'f' || k === 'r' || k === 'p' || !!toneKey;
   if (!mine) {
     if (e.key === 'Escape') {
-      help.hidden = true;
+      help.hidden = true; if (!startOv.hidden) started();
       if (replay && !exporting) stopReplay();
     }
     return;
