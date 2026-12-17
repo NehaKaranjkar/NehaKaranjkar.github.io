@@ -52,6 +52,7 @@ html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:13
 #recBtn.paused{font-weight:600;border-style:dashed}
 #newBtn{width:74px;white-space:nowrap;padding-left:4px;padding-right:4px}
 #newBtn.ask{background:var(--rec);color:#fff;border-color:var(--rec);font-weight:600}
+#listenBtn{white-space:nowrap}
 #playBtn.on{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
 #takeTitle{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:4px;padding:4px 6px;width:150px;
   user-select:text;-webkit-user-select:text}
@@ -60,7 +61,8 @@ html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:13
 /* With the settings hidden on a phone held sideways, the top row stays on one line. */
 @media (max-width: 1000px){ #bar.collapsed #pmeter{display:none} #bar #vol{width:120px} #bar #astat{width:100px;font-size:10px}
   #bar.collapsed #astat.ok{display:none} #newBtn{width:56px} }   /* "audio on" needs no room; problems still show */
-@media (max-width: 760px){ .volgrp{padding:4px 8px;gap:6px} .volgrp .lbl{display:none} #bar #vol{width:100px} .tbtn{width:66px} #newBtn{width:50px} }
+@media (max-width: 760px){ .volgrp{padding:4px 8px;gap:6px} .volgrp .lbl{display:none} #bar #vol{width:96px} .tbtn{width:62px} #newBtn{width:46px}
+  #listenBtn{padding-left:6px;padding-right:6px} }
 #takeNote{margin-top:10px;color:var(--brass);font-weight:600}
 #barSummary{display:none;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:12px}
 #bar.collapsed #barSummary{display:block}
@@ -151,7 +153,7 @@ html.touch .fab{display:block}
     <button id="barToggle" aria-expanded="true" aria-controls="bar" title="Show or hide the settings">Settings</button>
     <button id="fs" title="Fullscreen (F)">Fullscreen</button>
     <div class="grp volgrp keep"><span class="lbl">Volume</span><input type="range" id="vol" class="vslider" min="0" max="1" step="0.01" aria-label="Base volume"><span class="val" id="volVal"></span></div>
-    <div class="grp keep"><button id="recBtn" class="tbtn" title="Record (R)">● Rec</button><button id="newBtn" title="Throw the current take away and start a new recording (N)" disabled>New</button><button id="playBtn" class="tbtn" title="Play the recording (P)" disabled>▶ Play</button></div>
+    <div class="grp keep"><button id="recBtn" class="tbtn" title="Record (R)">● Rec</button><button id="newBtn" title="Throw the current take away and start a new recording (N)" disabled>New</button><button id="playBtn" class="tbtn" title="Play the recording (P)" disabled>▶ Play</button><button id="listenBtn" title="Show your singing on the board, from the microphone (L)">Listen</button></div>
     <span id="barSummary"></span>
     <div class="grp"><span class="lbl">Sa</span><div class="seg notes" id="saNotes" title="Base pitch (Sa)"></div></div>
     <div class="grp"><span class="lbl">Octave</span><button id="octDn" aria-label="Octave down">−</button><span class="val" id="octVal">3</span><button id="octUp" aria-label="Octave up">+</button><span class="val" id="saHz"></span></div>
@@ -203,6 +205,8 @@ html.touch .fab{display:block}
           <li><b>Snap</b> holds the thaat's frets like a sitar. <b>Free</b> slides continuously. Thin grey lines mark the notes the thaat leaves out.</li>
           <li><b>Depth</b> sets how far the pen travels for the first semitone of meend. Faint lines mark each semitone.</li>
         </ul>
+        <h3>Listen</h3>
+        <p><b>Listen</b> (<kbd>L</kbd>) shows your singing on the board, from the microphone. The voice draws a trail along the band like the pen, in each swara's colour and as thick as you sing loud, with a ring where the voice is now. Only the place along the string is shown. The first note you sing sets the octave: it is placed in the middle octave, and the rest follows from it, so start near Sa. <b>● Rec</b> records the voice like the pen, so a sung phrase can be replayed on any instrument, in any Sa or speed. Rec follows whichever of the pen and the voice is sounding. If both are, the one that started first keeps it until it stops. The tanpura keeps playing if it is on. Use earphones then, so the microphone hears only your voice.</p>
         <h3>Echo</h3>
         <p><kbd>Space</kbd>, a pen side button, or the <b>Echo</b> button on a touch screen leaves the held note sounding. It fades over the <b>Echo trail</b> time. Lift and touch down again to start the next note over it. With the slider at the far right (<b>hold</b>), the echo sustains until you press Space again with no note playing. Each echo keeps its own tone.</p>
         <h3>Recording</h3>
@@ -215,6 +219,7 @@ html.touch .fab{display:block}
           <kbd>N</kbd><span>throw the current take away and start a new recording (save first to keep it)</span>
           <kbd>P</kbd><span>play the recording, and again to stop</span>
           <kbd>X</kbd><span>clear trails and stop echoes (or the pen's eraser)</span>
+          <kbd>L</kbd><span>listen: show your singing on the board, from the microphone</span>
           <kbd>T</kbd><span>tanpura on or off</span>
           <kbd>F</kbd><span>fullscreen</span>
           <kbd>Esc</kbd><span>close this help, or stop a replay</span>
@@ -1157,7 +1162,7 @@ function echo() {
     if (echoes.length) { recPush('r'); send({ type: 'release' }); const now = performance.now(); for (const m of echoes) if (!m.rel) m.rel = now; }
     return;
   }
-  recPush('e');
+  if (recOwner === 'pen') { recPush('e'); recOwner = null; }   // an echo ends the pen's stroke
   send({ type: 'echo' });
   echoes.push({ xc: live.xc, b: live.bend, w: live.w, c: live.c, t: performance.now(), T: trailHold() ? Infinity : S.trail * 1000 });
   stroke.done = true; stroke = null; live = null; livePressure = 0;
@@ -1213,7 +1218,7 @@ cv.addEventListener('pointerdown', e => {
   const { x, y } = local(e), p = pressureOf(e), pen = e.pointerType === 'pen';
   const info = strokeDown(x, y, evalPitch(x, y, null), p, pen, e.pointerId);
   stroke.buttons = e.buttons; livePtype = e.pointerType;
-  recPoint('d', e.timeStamp, info, p, pen);
+  if (recClaim('pen')) recPoint('d', e.timeStamp, info, p, pen);
 });
 cv.addEventListener('pointermove', e => {
   const { x, y } = local(e);
@@ -1230,7 +1235,8 @@ cv.addEventListener('pointermove', e => {
   for (const ce of (evs.length ? evs : [e])) {
     const q = local(ce); p = pressureOf(ce);
     info = strokePoint(evalPitch(q.x, q.y, stroke), p);
-    recPoint('m', ce.timeStamp, info, p);
+    if (recOwner === 'pen') recPoint('m', ce.timeStamp, info, p);
+    else if (recClaim('pen')) recPoint('d', ce.timeStamp, info, p, stroke.pen);   // the voice has finished, so the pen takes over
   }
   send({ type: 'ctl', f: freqOf(info.c), gain: gainOf(e, p), glide: glideT() });
 });
@@ -1258,7 +1264,7 @@ function strokeUp() {
 }
 function endStroke(e) {
   if (!stroke || e.pointerId !== stroke.id) return;
-  recPush('u', e.timeStamp);
+  if (recOwner === 'pen') { recPush('u', e.timeStamp); recOwner = null; }
   strokeUp();
   if (actx && actx.state !== 'running') actx.resume();
 }
@@ -1271,8 +1277,125 @@ cv.addEventListener('pointerleave', () => { if (!stroke) hover = null; });
 // The voice under the pen keeps playing.
 function clearTrails() {
   recPush('x');
-  strokes = stroke ? [stroke] : []; if (stroke) stroke.pts = stroke.pts.slice(-1);
+  const lst = listen && listen.stroke;
+  strokes = [stroke, lst].filter(Boolean); for (const s of strokes) s.pts = s.pts.slice(-1);
   if (echoes.length) { send({ type: 'release', time: 0.15 }); echoes = []; }
+}
+
+// ---------- listen: a singer's pitch on the board ----------
+// Listen (or L) tracks the pitch of the microphone, for example someone singing, and draws it as playing does: a trail
+// along the band in the swara's colour, as thick as the voice is loud and fading with the Trails setting, and a ring where
+// the voice is now. Only the place along the string is shown, not a pull. The melody instrument stays silent, the
+// tanpura plays if it is on, and the pen still works. The browser's echo cancellation removes most of the page's own
+// sound from the microphone, but with the tanpura on, earphones keep it out of the pitch entirely.
+let listen = null;
+const LISTEN_GATE = -52;   // dBFS. Quieter than this is not a voice.
+async function startListen() {
+  if (listen) return;
+  await initAudio();
+  if (!actx) return;
+  if (actx.state !== 'running') actx.resume();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { note('the microphone needs the page over https'); return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) { note('no microphone (' + (e.name === 'NotAllowedError' ? 'permission refused' : e.name || e) + ')'); return; }
+  const src = actx.createMediaStreamSource(stream), an = actx.createAnalyser(), sink = actx.createGain();
+  an.fftSize = 2048; sink.gain.value = 0;
+  src.connect(an); an.connect(sink); sink.connect(actx.destination);   // the silent sink keeps the analyser running everywhere
+  const D = Math.max(1, Math.round(actx.sampleRate / 16000)), n = Math.floor(an.fftSize / D);
+  listen = { stream, src, an, sink, D, sr: actx.sampleRate / D, n, buf: new Float32Array(an.fftSize), y: new Float32Array(n),
+             d: new Float32Array(n), runRaw: [], off: null, prev: null, last3: [], jump: 0, sc: 0, run: 0, lastV: -1e9, stroke: null, cur: null,
+             info: null, p: 0 };
+  updateListenBtn();
+}
+function stopListen() {
+  const L = listen; if (!L) return;
+  listen = null;
+  L.stream.getTracks().forEach(t => t.stop());
+  L.src.disconnect(); L.an.disconnect(); L.sink.disconnect();
+  if (L.stroke) { L.stroke.done = true; if (recOwner === 'voice') { recPush('u'); recOwner = null; } }
+  updateListenBtn();
+}
+function toggleListen() { listen ? stopListen() : startListen(); }
+const listenBtn = document.getElementById('listenBtn');
+function updateListenBtn() {
+  listenBtn.classList.toggle('on', !!listen);
+  listenBtn.title = listen ? 'Stop listening (L)' : 'Show your singing on the board, from the microphone (L)';
+}
+listenBtn.onclick = () => { toggleListen(); listenBtn.blur(); };
+// YIN (de Cheveigne and Kawahara) on the decimated window: the period whose cumulative-mean difference first dips below
+// 0.15, refined between samples. Returns the frequency, the aperiodicity (low is a clear pitch) and the level.
+function yinPitch(L) {
+  const y = L.y, n = L.n, sr = L.sr, d = L.d;
+  const tMax = Math.min(Math.floor(sr / 65), Math.floor(n / 2)), tMin = Math.max(2, Math.floor(sr / 1050)), W = n - tMax;
+  let e = 0; for (let j = 0; j < n; j++) e += y[j] * y[j];
+  const rms = Math.sqrt(e / n);
+  d[0] = 1; let run = 0;
+  for (let t = 1; t <= tMax; t++) {
+    let s = 0; for (let j = 0; j < W; j++) { const v = y[j] - y[j + t]; s += v * v; }
+    run += s; d[t] = run > 0 ? s * t / run : 1;
+  }
+  let k = -1;
+  for (let t = tMin; t <= tMax; t++) if (d[t] < 0.15) { while (t < tMax && d[t + 1] < d[t]) t++; k = t; break; }
+  if (k < 0) { k = tMin; for (let t = tMin; t <= tMax; t++) if (d[t] < d[k]) k = t; }
+  let kk = k;
+  if (k > tMin && k < tMax) { const a = d[k - 1], b = d[k], c = d[k + 1], den = a - 2 * b + c; if (den) kk = k + 0.5 * (a - c) / den; }
+  return { f: sr / kk, ap: d[k], db: 20 * Math.log10(rms + 1e-9) };
+}
+const medianOf = a => { const b = a.slice().sort((p, q) => p - q); return b[b.length >> 1]; };
+// One step per animation frame: the latest 2048 samples, decimated to about 16 kHz, give one pitch.
+function listenTick(now) {
+  const L = listen;
+  L.an.getFloatTimeDomainData(L.buf);
+  for (let i = 0, D = L.D; i < L.n; i++) { let s = 0; for (let j = 0; j < D; j++) s += L.buf[i * D + j]; L.y[i] = s / D; }
+  const r = yinPitch(L), voiced = r.ap < 0.2 && r.db > LISTEN_GATE && r.f > 60 && r.f < 1100;
+  if (!voiced) {
+    L.run = 0; L.runRaw = [];
+    if (now - L.lastV > 120) {   // a breath or a consonant longer than this ends the stroke
+      if (L.stroke) { L.stroke.done = true; L.stroke = null; if (recOwner === 'voice') { recPush('u', L.lastV); recOwner = null; } }
+      if (L.cur && L.cur.on) { L.cur.on = false; L.cur.offT = now; }
+    }
+    return;
+  }
+  const raw = 1200 * Math.log2(r.f / saHz());
+  L.runRaw.push(raw); if (L.runRaw.length > 3) L.runRaw.shift();
+  if (++L.run < 3) return;   // three clear frames in a row before drawing, so blips and ragged onsets are ignored
+  // The octave: the first note sung after Listen is placed in the middle octave (from just below madhya Sa up to Ni),
+  // and that fixes the reference for the rest of the session, so a voice an octave above or below the board's Sa lands
+  // on its swaras and nothing jumps later. Pressing Listen again sets it afresh.
+  if (L.off === null) L.off = -1200 * Math.floor((medianOf(L.runRaw) + 50) / 1200);
+  const joined = L.prev !== null && now - L.lastV < 250;
+  let c = raw + L.off;
+  if (joined) {
+    // an octave slip of the tracker inside a phrase is put back next to the note before it
+    const dc = c - L.prev;
+    if (Math.abs(dc - 1200) < 250) c -= 1200; else if (Math.abs(dc + 1200) < 250) c += 1200;
+    // any other sudden jump counts only if it lasts three frames (a real leap), otherwise it is a stray frame
+    if (Math.abs(c - L.prev) > 700) { if (++L.jump < 3) return; } else L.jump = 0;
+  } else { L.last3 = []; L.jump = 0; }
+  L.last3.push(c); if (L.last3.length > 3) L.last3.shift();
+  const cm = medianOf(L.last3);
+  L.sc = joined ? L.sc + (cm - L.sc) * 0.6 : cm;
+  L.prev = c; L.lastV = now;
+  // loudness as pen pressure, relative to the singer's own recent peak (which eases down about 3 dB a second),
+  // so the loudest singing is near full pressure and 30 dB softer is the lightest touch, whatever the microphone level
+  L.peak = Math.max(r.db, (L.peak === undefined ? r.db : L.peak) - 0.05);
+  const cc = clamp(L.sc, C_MIN, C_MAX), p = clamp(0.15 + 0.8 * (r.db - (L.peak - 30)) / 30, 0.15, 0.95);
+  const fret = S.snap ? nearestFret(xOf(cc), L.stroke ? { fret: L.stroke.fret } : null) : null;
+  const info = { xc: cc, bend: 0, w: 0, c: cc, x: xOf(cc), y: bandY, fret };
+  // the voice is drawn as a stroke, and recorded like one, with its loudness as pen pressure
+  if (!L.stroke) {
+    L.stroke = { id: 'listen', pts: [], fret, buttons: 0, pen: false };
+    L.stroke.pts.push(L.stroke.first = trailPt(info, p)); strokes.push(L.stroke);
+    if (recClaim('voice')) recPoint('d', now, info, p, true);
+  } else {
+    L.stroke.fret = fret; L.stroke.pts.push(trailPt(info, p));
+    if (recOwner === 'voice') recPoint('m', now, info, p);
+    else if (recClaim('voice')) recPoint('d', now, info, p, true);   // the pen has finished, so the voice takes over
+  }
+  L.info = info; L.p = p;
+  L.cur = { c: cc, fret, on: true, offT: 0 };
 }
 
 // ---------- render loop ----------
@@ -1290,6 +1413,7 @@ function frame() {
     while (total > 40000 && strokes.length > 1) total -= strokes.shift().pts.length;
   }
   echoes = echoes.filter(m => now - m.t < m.T && !(m.rel && now - m.rel > 800));
+  if (listen) listenTick(now);
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawBoard(g, now, true);
   if (exporting && exporting.view) {
@@ -1307,11 +1431,12 @@ function frame() {
 // onScreen adds what belongs only to the screen (the hover highlight and the pen cursor).
 function drawBoard(g, now, onScreen) {
   const FADE = fadeMs(), keep = keepTrails();
-  const ref = live || (onScreen && hover ? evalPitch(hover.x, hover.y, null) : null);
+  const vc = listen && listen.cur && listen.cur.on ? listen.cur : null;   // the voice, while it sounds
+  const ref = live || vc || (onScreen && hover ? evalPitch(hover.x, hover.y, null) : null);
   // highlight the fret that is sounding, or would sound
   if (ref && ref.fret && !ref.fret.open) {
     const x = xOf(ref.fret.c);
-    g.strokeStyle = colOf(ref.fret.c, 70, live ? 0.95 : 0.6); g.lineWidth = 6;
+    g.strokeStyle = colOf(ref.fret.c, 70, live || vc ? 0.95 : 0.6); g.lineWidth = 6;
     g.beginPath(); g.moveTo(x, box.y + 10); g.lineTo(x, box.y + box.h - 10); g.stroke();
   }
   // trails
@@ -1345,6 +1470,17 @@ function drawBoard(g, now, onScreen) {
   }
   // the held fret's meend ticks brighten in place
   if (live && live.fret) fretTicks(g, live.fret, 0.9);
+  else if (vc && vc.fret) fretTicks(g, vc.fret, 0.9);
+  // where the voice is now: a ring in its swara's colour, fading when the voice stops
+  if (listen && listen.cur) {
+    const lc = listen.cur, a = lc.on ? 1 : clamp(1 - (now - lc.offT) / 400, 0, 1);
+    if (a > 0) {
+      const q = screenOf(lc.c, 0, 0);
+      g.lineWidth = 2; g.strokeStyle = colOf(lc.c, 70, 0.95 * a);
+      g.beginPath(); g.arc(q.x, q.y, 9, 0, TWO_PI); g.stroke();
+      g.fillStyle = colOf(lc.c, 70, 0.95 * a); g.beginPath(); g.arc(q.x, q.y, 2.2, 0, TWO_PI); g.fill();
+    }
+  }
   // Pen cursor. The browser shows no pointer for a hovering pen here, so draw a ring at the tip.
   if (onScreen && hover && hover.type === 'pen') {
     g.lineWidth = 1.5; g.strokeStyle = ink(stroke ? 0.5 : 0.85);
@@ -1421,12 +1557,26 @@ function startRec() {
   if (take && titleEl.value.trim() === (take.title || '')) titleEl.value = '';   // a new take gets its own title
   rec = { t0: performance.now(), lastT: 0, events: [], settings: recSettingsNow(), paused: false };
   rec.last = rec.settings;
-  if (stroke && live) recPoint('d', undefined, live, livePressure, stroke.pen);   // already playing, so start from here
+  recHeld();   // already playing or singing, so start from here
   updateRecButtons(true);
+}
+// A recording follows whichever of the pen and the voice is sounding. Only one cursor is active at a time, so when both
+// are, the one that started first keeps the recording until its stroke ends, and the other is picked up from then on.
+// recOwner is 'pen', 'voice' or null, and recClaim takes the recording for one of them if it is free.
+let recOwner = null;
+function recClaim(who) {
+  if (!rec || rec.paused || (recOwner && recOwner !== who)) return false;
+  recOwner = who; return true;
+}
+// recHeld starts the recording from a note already sounding, when recording starts or resumes
+function recHeld() {
+  recOwner = null;
+  if (stroke && live && recClaim('pen')) recPoint('d', undefined, live, livePressure, stroke.pen);
+  else if (listen && listen.stroke && listen.info && recClaim('voice')) recPoint('d', undefined, listen.info, listen.p, true);
 }
 function pauseRec() {
   if (!rec || rec.paused) return;
-  if (stroke) recPush('u');
+  if (recOwner) { recPush('u'); recOwner = null; }
   const duration = recT() + 300;
   rec.paused = true; rec.pausedAt = performance.now();
   if (rec.events.some(e => e[1] === 'd'))   // something was played, so it becomes the take
@@ -1441,7 +1591,7 @@ function resumeRec() {
   rec.t0 += performance.now() - rec.pausedAt;   // time carries on from where it was paused
   rec.paused = false;
   recSettings();   // settings changed while paused
-  if (stroke && live) recPoint('d', undefined, live, livePressure, stroke.pen);
+  recHeld();
   updateRecButtons(true);
 }
 function toggleRec() { if (exporting) return; !rec ? startRec() : rec.paused ? resumeRec() : pauseRec(); }
@@ -1928,7 +2078,7 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   // number keys 1 to 8 (top row or keypad) pick the tones in menu order
   const dig = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), toneKey = dig ? Object.keys(TONES)[+dig[1] - 1] : null;
-  const mine = e.code === 'Space' || k === 'x' || k === 't' || k === 'f' || k === 'r' || k === 'n' || k === 'p' || !!toneKey;
+  const mine = e.code === 'Space' || k === 'x' || k === 't' || k === 'f' || k === 'r' || k === 'n' || k === 'p' || k === 'l' || !!toneKey;
   if (!mine) {
     if (e.key === 'Escape') {
       help.hidden = true; if (!startOv.hidden) started();
@@ -1944,6 +2094,7 @@ window.addEventListener('keydown', e => {
   else if (e.repeat) return;
   else if (k === 'r') toggleRec();
   else if (k === 'n') newTake();
+  else if (k === 'l') toggleListen();
   else if (k === 'p') { if (!exporting && (take || rec)) replay ? stopReplay() : playTake(); }
   else if (toneKey) { S.tone = toneKey; save(); refresh(); }
   else if (k === 'x') clearTrails();
