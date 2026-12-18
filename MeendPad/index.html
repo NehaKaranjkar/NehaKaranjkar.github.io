@@ -206,7 +206,7 @@ html.touch .fab{display:block}
           <li><b>Depth</b> sets how far the pen travels for the first semitone of meend. Faint lines mark each semitone.</li>
         </ul>
         <h3>Listen</h3>
-        <p><b>Listen</b> (<kbd>L</kbd>) shows your singing on the board, from the microphone. The voice draws a trail along the band like the pen, in each swara's colour and as thick as you sing loud, with a ring where the voice is now. Only the place along the string is shown. The first note you sing sets the octave: it is placed in the middle octave, and the rest follows from it, so start near Sa. <b>● Rec</b> records the voice like the pen, so a sung phrase can be replayed on any instrument, in any Sa or speed. Rec follows whichever of the pen and the voice is sounding. If both are, the one that started first keeps it until it stops. The tanpura keeps playing if it is on. Use earphones then, so the microphone hears only your voice.</p>
+        <p><b>Listen</b> (<kbd>L</kbd>) shows your singing on the board, from the microphone. The voice draws a trail along the band like the pen, in each swara's colour and as thick as you sing loud, with a ring where the voice is now. Only the place along the string is shown. The first note you sing sets the octave: it is placed between mandra Pa and madhya Pa, so a phrase like Pa Sa or Ni Sa starts in the mandra and its Sa is madhya Sa. The rest follows from that first note. <b>● Rec</b> records the voice like the pen, so a sung phrase can be replayed on any instrument, in any Sa or speed. Rec follows whichever of the pen and the voice is sounding. If both are, the one that started first keeps it until it stops. The tanpura keeps playing if it is on. Use earphones then, so the microphone hears only your voice.</p>
         <h3>Echo</h3>
         <p><kbd>Space</kbd>, a pen side button, or the <b>Echo</b> button on a touch screen leaves the held note sounding. It fades over the <b>Echo trail</b> time. Lift and touch down again to start the next note over it. With the slider at the far right (<b>hold</b>), the echo sustains until you press Space again with no note playing. Each echo keeps its own tone.</p>
         <h3>Recording</h3>
@@ -1361,10 +1361,11 @@ function listenTick(now) {
   const raw = 1200 * Math.log2(r.f / saHz());
   L.runRaw.push(raw); if (L.runRaw.length > 3) L.runRaw.shift();
   if (++L.run < 3) return;   // three clear frames in a row before drawing, so blips and ragged onsets are ignored
-  // The octave: the first note sung after Listen is placed in the middle octave (from just below madhya Sa up to Ni),
-  // and that fixes the reference for the rest of the session, so a voice an octave above or below the board's Sa lands
-  // on its swaras and nothing jumps later. Pressing Listen again sets it afresh.
-  if (L.off === null) L.off = -1200 * Math.floor((medianOf(L.runRaw) + 50) / 1200);
+  // The octave: the first note sung after Listen is placed in the octave centred on madhya Sa, from just below mandra Pa
+  // (60 cents of slack) up to just below madhya Pa. So a phrase that starts Pa Sa or Ni Sa begins in the mandra and its Sa
+  // is madhya Sa. That fixes the reference for the rest of the session, so a voice an octave above or below the board's Sa
+  // lands on its swaras and nothing jumps later. Pressing Listen again sets it afresh.
+  if (L.off === null) L.off = -1200 * Math.floor((medianOf(L.runRaw) + 560) / 1200);
   const joined = L.prev !== null && now - L.lastV < 250;
   let c = raw + L.off;
   if (joined) {
